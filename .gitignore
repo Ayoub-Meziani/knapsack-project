@@ -1,0 +1,32 @@
+# Dataset: 445 MB, too large for GitHub. Each member keeps a local copy.
+data/*
+!data/.gitkeep
+
+# Build output
+bin/
+*.o
+*.exe
+
+# Local test runs (only the final campaign CSVs are committed, by Ayoub)
+results/*.csv
+!results/final_*.csv
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+
+# Python / editors / OS
+__pycache__/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
