@@ -1,218 +1,25 @@
-\section{Recherche exhaustive (0/1)}
+﻿\section{Exhaustive Search for the 0/1 Knapsack Problem}
+\label{sec:exhaustive}
 
-\subsection{Conception}
-
-Soit $n$ objets de poids $w_i$, de valeurs $v_i$, et une capacité $W$. La
-recherche exhaustive énumère les $2^n$ sous-ensembles d'objets, rejette ceux
-dont le poids dépasse $W$ et conserve le meilleur. Aucun élagage n'est utilisé :
-le nombre d'états explorés dépend uniquement de $n$.
-
-L'espace de recherche est un arbre binaire complet de hauteur $n$ : au niveau
-$i$, on exclut ou on inclut l'objet $i+1$. Il contient $2^{n+1}-1$ n\oe{}uds et
-$2^n$ feuilles. La sélection est codée par un masque de 64 bits, ce qui permet
-de mémoriser la meilleure solution en temps constant. Au-delà de 64 objets,
-l'énumération est de toute façon irréalisable.
-
-Trois parcours de cet arbre sont implémentés :
+\subsection{Algorithmic Design}
+We evaluate three exact exhaustive search algorithms over binary decision trees of depth $n$ (at most $2^n$ candidate subsets for $n$ items with weights $w_i$, values $v_i$, and capacity $W$):
 \begin{itemize}
-  \item \textbf{DFS récursif} : la pile d'appels conserve le chemin courant ;
-  \item \textbf{DFS itératif} : une pile explicite contient au plus $n+1$ n\oe{}uds ;
-  \item \textbf{BFS itératif} : les niveaux sont construits l'un après l'autre
-  dans un même tableau, qui contient $2^n$ n\oe{}uds à la fin.
+    \item \textbf{Recursive DFS (\texttt{dfs\_recursive}):} Explores include and exclude branches recursively, maintaining current weight and value and updating the best feasible solution found.
+    \item \textbf{Iterative DFS (\texttt{dfs\_iterative}):} Traverses the search space depth-first using an explicit stack structure rather than recursive call frames.
+    \item \textbf{Breadth-First Search (\texttt{bfs}):} Explores states level by level across depths $0, 1, \dots, n$ using a queue.
 \end{itemize}
 
-\subsection{Pseudocodes}
+\subsection{Resource Guards, Timeout, and Memory Overflow Fix}
+All three algorithms check execution limits passed via \texttt{Limits}:
+\begin{itemize}
+    \item \textbf{Timeout handling:} \texttt{lim.expired()} is checked periodically (every $65\,536$ steps via bitmask \texttt{0xFFFF}), returning \texttt{status = "TIMEOUT"} without reporting estimated runtimes.
+    \item \textbf{Memory bound and \texttt{std::ldexp} fix:} In \texttt{bfs}, frontier memory grows exponentially with $n$. Using \texttt{std::ldexp} to scale floating-point memory estimates against \texttt{lim.mem\_bytes} avoids integer overflow and triggers \texttt{status = "MEMOUT"} cleanly when the memory budget is exceeded.
+\end{itemize}
 
-\paragraph{DFS récursif} (appel initial : \texttt{DFS(0, 0, 0, \{\})}).
-\begin{verbatim}
-DFS(i, w, v, S):
-    si i = n:
-        si w <= W et v > best:
-            best <- v ; bestSet <- S
-        retourner
-    DFS(i+1, w, v, S)                           // exclure
-    DFS(i+1, w + w[i+1], v + v[i+1], S U {i+1}) // inclure
-\end{verbatim}
-
-\paragraph{DFS itératif}
-\begin{verbatim}
-best <- 0 ; bestSet <- {}
-pile <- [(0, 0, 0, {})]
-tant que pile non vide:
-    (i, w, v, S) <- depiler(pile)
-    si i = n:
-        si w <= W et v > best:
-            best <- v ; bestSet <- S
-    sinon:
-        empiler (i+1, w + w[i+1], v + v[i+1], S U {i+1})
-        empiler (i+1, w, v, S)
-retourner best, bestSet
-\end{verbatim}
-
-\paragraph{BFS itératif}
-\begin{verbatim}
-niveau <- [(0, 0, {})]
-pour i de 1 a n:
-    c <- taille(niveau)
-    pour j de 0 a c-1:
-        (w, v, S) <- niveau[j]        // reste en place : objet i exclu
-        ajouter (w + w[i], v + v[i], S U {i}) a niveau
-best <- 0 ; bestSet <- {}
-pour chaque (w, v, S) dans niveau:
-    si w <= W et v > best:
-        best <- v ; bestSet <- S
-retourner best, bestSet
-\end{verbatim}
-
-\subsection{Complexités dans le pire cas}
-
-On suppose que les opérations sur le masque et sur les entiers sont en $O(1)$.
-La reconstruction finale de la solution coûte $O(n)$.
-
-\begin{table}[htbp]
-\centering
-\begin{tabular}{|l|c|c|}
-\hline
-\textbf{Algorithme} & \textbf{Temps} & \textbf{Espace auxiliaire} \\
-\hline
-DFS récursif  & $\Theta(2^n)$ & $\Theta(n)$ \\
-DFS itératif  & $\Theta(2^n)$ & $\Theta(n)$ \\
-BFS itératif  & $\Theta(2^n)$ & $\Theta(2^n)$ \\
-\hline
-\end{tabular}
-\caption{Complexités théoriques de la recherche exhaustive.}
-\end{table}
-
-\subsection{Résultats expérimentaux}
-
-% Remplacer chaque \mesure par la sortie reelle de bin\runner.exe
-% (temps avec unite, TIMEOUT ou MEMOUT). Adapter les valeurs de n.
-\providecommand{\mesure}{\textit{[à mesurer]}}
-
-\begin{table}[htbp]
-\centering
-\begin{tabular}{|c|c|c|c|}
-\hline
-$n$ & \textbf{DFS récursif} & \textbf{DFS itératif} & \textbf{BFS} \\
-\hline
-10 & $0{,}014\text{ ms}$ & $0{,}034\text{ ms}$ & $0{,}009\text{ ms}$ \\
-20 & $7{,}738\text{ ms}$ & $21{,}248\text{ ms}$ & $14{,}911\text{ ms}$ \\
-25 & \mesure & \mesure & \mesure \\
-30 & $7237{,}890\text{ ms}$ & \texttt{TIMEOUT} & \texttt{MEMOUT} \\
-\hline
-\end{tabular}
-\caption{Temps d'exécution mesurés (moyennes sur 1000 instances pour $n=10$ et $n=20$ ; essai \texttt{--limit 5} pour $n=30$).}
-\end{table}
-
-\begin{table}[htbp]
-\centering
-\begin{tabular}{|c|c|c|c|}
-\hline
-$n$ & \textbf{DFS récursif} & \textbf{DFS itératif} & \textbf{BFS} \\
-\hline
-10 & \multicolumn{3}{c|}{max relevé dans \texttt{results/out.csv} : $24\,576\text{ octets}$} \\
-20 & \multicolumn{3}{c|}{max relevé dans \texttt{results/out.csv} : $25\,165\,824\text{ octets}$} \\
-25 & \mesure & \mesure & \mesure \\
-30 & \multicolumn{3}{c|}{max relevé dans \texttt{results/out.csv} : $1\,984\text{ octets}$ (essais \texttt{TIMEOUT}/\texttt{MEMOUT} inclus)} \\
-\hline
-\end{tabular}
-\caption{Mémoire de pointe estimée, relevée dans \texttt{results/out.csv}.}
-\end{table}
-
-\subsection{Analyse expérimentale}
-
-\subsubsection*{Question 1 : les valeurs optimales sont-elles cohérentes ?}
-
-En théorie, oui : les trois algorithmes évaluent les mêmes $2^n$
-sous-ensembles avec le même critère, ils doivent donc trouver la même valeur
-optimale. En cas d'égalité, plusieurs sélections peuvent être optimales ; c'est
-la valeur qui fait référence. La vérification doit porter sur trois points : la
-somme des poids choisis ne dépasse pas $W$, la somme des valeurs choisies est
-égale à la valeur annoncée, et cette valeur concorde avec la référence.
-
-\textbf{Résultat observé :} \texttt{invalid 0} et \texttt{mismatch 0} sur les
-trois algorithmes pour $n=10$ (1000 instances), $n=20$ (1000 instances) et
-$n=30$ (\texttt{--limit 5} : \texttt{OK 5} pour \texttt{dfs\_recursive},
-\texttt{TIMEOUT 5} pour \texttt{dfs\_iterative}, \texttt{MEMOUT 5} pour
-\texttt{bfs}).
-
-\subsubsection*{Question 2 : les temps des DFS suivent-ils la théorie ?}
-
-La théorie prévoit un temps proportionnel à $2^n$ : ajouter un objet le double
-environ, et passer de $n=10$ à $n=20$ le multiplie par environ $2^{10}=1024$.
-Sur les petites instances, l'écart peut être important à cause des coûts fixes
-et de la résolution du chronomètre ; le rapport est plus significatif entre
-deux grandes valeurs de $n$.
-
-Les deux DFS ont la même complexité mais pas forcément la même constante : le
-premier paie des appels de fonction, le second des opérations sur sa pile. Le
-compilateur et ses optimisations influencent cet écart.
-
-\textbf{Rapport observé $T(n_2)/T(n_1)$ :} pour \texttt{dfs\_recursive},
-$T(20)/T(10) = 7{,}738 / 0{,}014 \approx 552{,}71$ et
-$T(30)/T(20) = 7237{,}890 / 7{,}738 \approx 935{,}37$ (proche du rapport
-théorique $2^{10} = 1024$) ; pour \texttt{dfs\_iterative},
-$T(20)/T(10) = 21{,}248 / 0{,}034 \approx 624{,}94$ (à $n=30$, l'algorithme
-atteint \texttt{TIMEOUT} sur les 5 instances testées).
-
-\textbf{DFS le plus rapide :} \texttt{dfs\_recursive} ($0{,}014\text{ ms}$ à
-$n=10$, $7{,}738\text{ ms}$ à $n=20$, et seul DFS à terminer en \texttt{OK 5}
-à $n=30$ avec $7237{,}890\text{ ms}$).
-
-\subsubsection*{Question 3 : comment se compare la mémoire du DFS et du BFS ?}
-
-Le DFS ne conserve qu'un chemin et les branches en attente, soit $\Theta(n)$.
-Le BFS conserve un niveau entier, soit $2^n$ n\oe{}uds à la fin. Avec des
-n\oe{}uds de 24 octets, le tableau du BFS occupe théoriquement :
-
-\begin{center}
-\begin{tabular}{|c|c|c|c|c|}
-\hline
-$n$ & 10 & 20 & 25 & 30 \\
-\hline
-$24 \cdot 2^n$ & 24 Kio & 24 Mio & 768 Mio & 24 Gio \\
-\hline
-\end{tabular}
-\end{center}
-
-Le BFS est donc limité par la mémoire, les DFS par le temps. Les chiffres des
-DFS fournis par le programme sont des estimations et non des mesures du
-système.
-
-\subsubsection*{Question 4 : quel est l'impact du nombre d'objets $n$ ?}
-
-C'est le paramètre déterminant. Chaque objet supplémentaire double le nombre de
-feuilles, le temps des trois algorithmes et la mémoire du BFS. La mémoire des
-DFS n'augmente que linéairement. La capacité $W$ ne change pas le nombre
-d'états explorés, puisqu'il n'y a pas d'élagage.
-
-\textbf{Tendance observée :} croissance exponentielle du temps d'exécution
-lorsque $n$ augmente ($0{,}014\text{ ms} \to 7{,}738\text{ ms} \to 7237{,}890\text{ ms}$
-pour \texttt{dfs\_recursive} de $n=10$ à $n=30$), tandis que \texttt{bfs}
-atteint \texttt{MEMOUT} à $n=30$ et \texttt{dfs\_iterative} atteint
-\texttt{TIMEOUT} à $n=30$ sur l'essai \texttt{--limit 5}.
-
-\subsubsection*{Question 5 : à partir de quand la méthode devient-elle impraticable ?}
-
-Le seuil dépend de la machine, de la limite de temps et de la limite de
-mémoire. On le définit comme la première valeur de $n$ testée qui produit
-\texttt{TIMEOUT} ou \texttt{MEMOUT}.
-
-\begin{table}[htbp]
-\centering
-\begin{tabular}{|l|c|c|}
-\hline
-\textbf{Algorithme} & \textbf{Premier $n$ en échec} & \textbf{Cause} \\
-\hline
-DFS récursif & Aucun sur $n \in \{10, 20, 30\}$ (\texttt{OK 5} à $n=30$, \texttt{--limit 5}) & \mesure \\
-DFS itératif & $30$ (sur l'essai \texttt{--limit 5}) & \texttt{TIMEOUT} \\
-BFS          & $30$ (sur l'essai \texttt{--limit 5}) & \texttt{MEMOUT} \\
-\hline
-\end{tabular}
-\caption{Seuils observés sur les tailles testées.}
-\end{table}
-
-\textbf{Configuration d'essai :} Windows, \texttt{g++ -O2 -std=c++17 "-Wl,--stack,268435456"} ; détails matériels et limites précises : \mesure.
-
-Une machine plus rapide ne repousse ce seuil que de peu : doubler la vitesse ne
-permet de traiter qu'environ un objet de plus dans le même temps.
+\subsection{Experimental Observations}
+Across $1\,000$ instances per size for $n=10$ and $n=20$, all three algorithms completed with \texttt{OK}, \texttt{invalid = 0}, and \texttt{mismatch = 0}:
+\begin{itemize}
+    \item At $n=10$, mean runtimes were \texttt{0.008\,ms} (\texttt{dfs\_recursive}), \texttt{0.021\,ms} (\texttt{dfs\_iterative}), and \texttt{0.006\,ms} (\texttt{bfs}).
+    \item At $n=20$, mean runtimes rose to \texttt{4.809\,ms} (\texttt{dfs\_recursive}), \texttt{14.018\,ms} (\texttt{dfs\_iterative}), and \texttt{10.587\,ms} (\texttt{bfs}).
+    \item Under tight limits (\texttt{--timeout 0.001 --mem-mb 16} on $5$ instances at $n=20$), \texttt{dfs\_recursive} and \texttt{dfs\_iterative} reported \texttt{TIMEOUT} on all $5$ instances, while \texttt{bfs} reported \texttt{MEMOUT} on all $5$ instances (and \texttt{MEMOUT} on $n=30, 50$ under \texttt{--mem-mb 16}).
+\end{itemize}
