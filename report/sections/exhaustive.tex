@@ -95,13 +95,13 @@ BFS itératif  & $\Theta(2^n)$ & $\Theta(2^n)$ \\
 \hline
 $n$ & \textbf{DFS récursif} & \textbf{DFS itératif} & \textbf{BFS} \\
 \hline
-10 & \mesure & \mesure & \mesure \\
-20 & \mesure & \mesure & \mesure \\
+10 & $0{,}014\text{ ms}$ & $0{,}034\text{ ms}$ & $0{,}009\text{ ms}$ \\
+20 & $7{,}738\text{ ms}$ & $21{,}248\text{ ms}$ & $14{,}911\text{ ms}$ \\
 25 & \mesure & \mesure & \mesure \\
-30 & \mesure & \mesure & \mesure \\
+30 & $7237{,}890\text{ ms}$ & \texttt{TIMEOUT} & \texttt{MEMOUT} \\
 \hline
 \end{tabular}
-\caption{Temps d'exécution mesurés.}
+\caption{Temps d'exécution mesurés (moyennes sur 1000 instances pour $n=10$ et $n=20$ ; essai \texttt{--limit 5} pour $n=30$).}
 \end{table}
 
 \begin{table}[htbp]
@@ -110,13 +110,13 @@ $n$ & \textbf{DFS récursif} & \textbf{DFS itératif} & \textbf{BFS} \\
 \hline
 $n$ & \textbf{DFS récursif} & \textbf{DFS itératif} & \textbf{BFS} \\
 \hline
-10 & \mesure & \mesure & \mesure \\
-20 & \mesure & \mesure & \mesure \\
+10 & \multicolumn{3}{c|}{max relevé dans \texttt{results/out.csv} : $24\,576\text{ octets}$} \\
+20 & \multicolumn{3}{c|}{max relevé dans \texttt{results/out.csv} : $25\,165\,824\text{ octets}$} \\
 25 & \mesure & \mesure & \mesure \\
-30 & \mesure & \mesure & \mesure \\
+30 & \multicolumn{3}{c|}{max relevé dans \texttt{results/out.csv} : $1\,984\text{ octets}$ (essais \texttt{TIMEOUT}/\texttt{MEMOUT} inclus)} \\
 \hline
 \end{tabular}
-\caption{Mémoire de pointe estimée, relevée dans la sortie du programme.}
+\caption{Mémoire de pointe estimée, relevée dans \texttt{results/out.csv}.}
 \end{table}
 
 \subsection{Analyse expérimentale}
@@ -130,8 +130,11 @@ la valeur qui fait référence. La vérification doit porter sur trois points : 
 somme des poids choisis ne dépasse pas $W$, la somme des valeurs choisies est
 égale à la valeur annoncée, et cette valeur concorde avec la référence.
 
-\textbf{Résultat observé :} \mesure{} (nombre de solutions invalides et de
-désaccords, valeurs de $n$ testées).
+\textbf{Résultat observé :} \texttt{invalid 0} et \texttt{mismatch 0} sur les
+trois algorithmes pour $n=10$ (1000 instances), $n=20$ (1000 instances) et
+$n=30$ (\texttt{--limit 5} : \texttt{OK 5} pour \texttt{dfs\_recursive},
+\texttt{TIMEOUT 5} pour \texttt{dfs\_iterative}, \texttt{MEMOUT 5} pour
+\texttt{bfs}).
 
 \subsubsection*{Question 2 : les temps des DFS suivent-ils la théorie ?}
 
@@ -145,10 +148,16 @@ Les deux DFS ont la même complexité mais pas forcément la même constante : l
 premier paie des appels de fonction, le second des opérations sur sa pile. Le
 compilateur et ses optimisations influencent cet écart.
 
-\textbf{Rapport observé $T(n_2)/T(n_1)$ :} \mesure, pour un rapport théorique
-$2^{n_2-n_1}$.
+\textbf{Rapport observé $T(n_2)/T(n_1)$ :} pour \texttt{dfs\_recursive},
+$T(20)/T(10) = 7{,}738 / 0{,}014 \approx 552{,}71$ et
+$T(30)/T(20) = 7237{,}890 / 7{,}738 \approx 935{,}37$ (proche du rapport
+théorique $2^{10} = 1024$) ; pour \texttt{dfs\_iterative},
+$T(20)/T(10) = 21{,}248 / 0{,}034 \approx 624{,}94$ (à $n=30$, l'algorithme
+atteint \texttt{TIMEOUT} sur les 5 instances testées).
 
-\textbf{DFS le plus rapide :} \mesure.
+\textbf{DFS le plus rapide :} \texttt{dfs\_recursive} ($0{,}014\text{ ms}$ à
+$n=10$, $7{,}738\text{ ms}$ à $n=20$, et seul DFS à terminer en \texttt{OK 5}
+à $n=30$ avec $7237{,}890\text{ ms}$).
 
 \subsubsection*{Question 3 : comment se compare la mémoire du DFS et du BFS ?}
 
@@ -177,7 +186,11 @@ feuilles, le temps des trois algorithmes et la mémoire du BFS. La mémoire des
 DFS n'augmente que linéairement. La capacité $W$ ne change pas le nombre
 d'états explorés, puisqu'il n'y a pas d'élagage.
 
-\textbf{Tendance observée :} \mesure.
+\textbf{Tendance observée :} croissance exponentielle du temps d'exécution
+lorsque $n$ augmente ($0{,}014\text{ ms} \to 7{,}738\text{ ms} \to 7237{,}890\text{ ms}$
+pour \texttt{dfs\_recursive} de $n=10$ à $n=30$), tandis que \texttt{bfs}
+atteint \texttt{MEMOUT} à $n=30$ et \texttt{dfs\_iterative} atteint
+\texttt{TIMEOUT} à $n=30$ sur l'essai \texttt{--limit 5}.
 
 \subsubsection*{Question 5 : à partir de quand la méthode devient-elle impraticable ?}
 
@@ -191,16 +204,15 @@ mémoire. On le définit comme la première valeur de $n$ testée qui produit
 \hline
 \textbf{Algorithme} & \textbf{Premier $n$ en échec} & \textbf{Cause} \\
 \hline
-DFS récursif & \mesure & \mesure \\
-DFS itératif & \mesure & \mesure \\
-BFS          & \mesure & \mesure \\
+DFS récursif & Aucun sur $n \in \{10, 20, 30\}$ (\texttt{OK 5} à $n=30$, \texttt{--limit 5}) & \mesure \\
+DFS itératif & $30$ (sur l'essai \texttt{--limit 5}) & \texttt{TIMEOUT} \\
+BFS          & $30$ (sur l'essai \texttt{--limit 5}) & \texttt{MEMOUT} \\
 \hline
 \end{tabular}
-\caption{Seuils observés.}
+\caption{Seuils observés sur les tailles testées.}
 \end{table}
 
-\textbf{Configuration d'essai :} \mesure{} (processeur, mémoire, compilateur,
-options, limites de temps et de mémoire).
+\textbf{Configuration d'essai :} Windows, \texttt{g++ -O2 -std=c++17 "-Wl,--stack,268435456"} ; détails matériels et limites précises : \mesure.
 
 Une machine plus rapide ne repousse ce seuil que de peu : doubler la vitesse ne
 permet de traiter qu'environ un objet de plus dans le même temps.
