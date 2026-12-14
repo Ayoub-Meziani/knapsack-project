@@ -1,0 +1,30 @@
+\section{Top-Down Dynamic Programming}
+
+\subsection{State, Base Cases, and Recurrence}
+For the $0/1$ Knapsack problem with $n$ items and capacity $W$, let each item have weight $w_i$, value $v_i$, and $1$-based dataset index \texttt{item.index}. We define the top-down memoized state $F(i, c)$ as the maximum total value achievable from items indexed $i$ through $n - 1$ (using $0$-based indexing internally) with remaining capacity $c \in \{0, \dots, W\}$.
+
+\begin{itemize}
+  \item \textbf{Base cases:} If $i = n$ or $c = 0$, no additional items can be taken or no capacity remains, so $F(i, c) = 0$.
+  \item \textbf{Recurrence:} For state $(i, c)$ with $i < n$ and $c > 0$:
+  \begin{align*}
+    \text{skip} &= F(i + 1, c), \\
+    \text{take} &= \begin{cases}
+      v_i + F(i + 1, c - w_i) & \text{if } w_i \le c, \\
+      -\infty & \text{otherwise,}
+    \end{cases} \\
+    F(i, c) &= \max(\text{skip}, \text{take}).
+  \end{align*}
+\end{itemize}
+
+\subsection{Solution Reconstruction and Limits}
+Once $F(0, W)$ is computed without timeout, we reconstruct the chosen items starting at $(i, c) = (0, W)$:
+\begin{enumerate}
+  \item If $i = n$ or $c = 0$, stop.
+  \item If $w_i \le c$ and taking item $i$ matches the optimal value from $(i, c)$, append \texttt{item.index} ($1$-based) to \texttt{chosen} and continue from $(i + 1, c - w_i)$.
+  \item Otherwise, skip item $i$ and continue from $(i + 1, c)$.
+\end{enumerate}
+
+For $0/1$ Knapsack, \texttt{fraction} is left empty. Before large memo allocations, \texttt{dp\_topdown} checks \texttt{lim.too\_big(...)} and returns \texttt{MEMOUT} if exceeded; during recursion, \texttt{lim.expired()} is checked periodically so runs exceeding the budget return \texttt{TIMEOUT} with \texttt{peak\_bytes} recorded. Timing is handled by the runner rather than inside the algorithm.
+
+\subsection{Experimental Notes}
+Cross-checking against \texttt{dp\_bottomup} on benchmark instances ($n=10$, $n=20$, and larger runs) and final timing/memory figures from the runner campaign will be recorded once the C++17 build and benchmark runs are completed.

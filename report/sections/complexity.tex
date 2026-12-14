@@ -1,0 +1,11 @@
+\section{Complexity and Resource Analysis}
+
+\subsection{Time and Space Complexity}
+The state space $(i, c)$ has $(n + 1)(W + 1)$ pairs, with $\mathcal{O}(1)$ work per transition. In the worst case, top-down dynamic programming takes $\mathcal{O}(nW)$ time and $\mathcal{O}(nW)$ space for memoization storage, plus up to $\mathcal{O}(n)$ recursion call-stack depth.
+
+Because $W$ is an integer magnitude rather than polynomial in the input encoding length $\mathcal{O}(n \log W)$, this complexity is \emph{pseudo-polynomial}: when $W$ grows exponentially in the number of bits needed to represent it, $\mathcal{O}(nW)$ becomes exponential in input size.
+
+\subsection{Reachable States, Memoization Overhead, and Limits}
+Unlike a bottom-up table that systematically visits every entry in the grid, top-down memoization evaluates states on demand starting from $(0, W)$. When weights are large relative to remaining capacity or branches are skipped, only a subset of states may be reached, though worst-case instances still explore many states and incur recursive call overhead.
+
+Memory limits (\texttt{MEMOUT}) guard against over-allocating memory prior to full table construction, and timeout checks (\texttt{TIMEOUT}) allow long-running executions to stop cleanly under \texttt{Limits} constraints.
