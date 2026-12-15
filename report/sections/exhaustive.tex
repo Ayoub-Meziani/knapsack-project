@@ -1,1 +1,25 @@
-\section{Exhaustive Search}
+﻿\section{Exhaustive Search for the 0/1 Knapsack Problem}
+\label{sec:exhaustive}
+
+\subsection{Algorithmic Design}
+We evaluate three exact exhaustive search algorithms over binary decision trees of depth $n$ (at most $2^n$ candidate subsets for $n$ items with weights $w_i$, values $v_i$, and capacity $W$):
+\begin{itemize}
+    \item \textbf{Recursive DFS (\texttt{dfs\_recursive}):} Explores include and exclude branches recursively, maintaining current weight and value and updating the best feasible solution found.
+    \item \textbf{Iterative DFS (\texttt{dfs\_iterative}):} Traverses the search space depth-first using an explicit stack structure rather than recursive call frames.
+    \item \textbf{Breadth-First Search (\texttt{bfs}):} Explores states level by level across depths $0, 1, \dots, n$ using a queue.
+\end{itemize}
+
+\subsection{Resource Guards, Timeout, and Memory Overflow Fix}
+All three algorithms check execution limits passed via \texttt{Limits}:
+\begin{itemize}
+    \item \textbf{Timeout handling:} \texttt{lim.expired()} is checked periodically (every $65\,536$ steps via bitmask \texttt{0xFFFF}), returning \texttt{status = "TIMEOUT"} without reporting estimated runtimes.
+    \item \textbf{Memory bound and \texttt{std::ldexp} fix:} In \texttt{bfs}, frontier memory grows exponentially with $n$. Using \texttt{std::ldexp} to scale floating-point memory estimates against \texttt{lim.mem\_bytes} avoids integer overflow and triggers \texttt{status = "MEMOUT"} cleanly when the memory budget is exceeded.
+\end{itemize}
+
+\subsection{Experimental Observations}
+Across $1\,000$ instances per size for $n=10$ and $n=20$, all three algorithms completed with \texttt{OK}, \texttt{invalid = 0}, and \texttt{mismatch = 0}:
+\begin{itemize}
+    \item At $n=10$, mean runtimes were \texttt{0.008\,ms} (\texttt{dfs\_recursive}), \texttt{0.021\,ms} (\texttt{dfs\_iterative}), and \texttt{0.006\,ms} (\texttt{bfs}).
+    \item At $n=20$, mean runtimes rose to \texttt{4.809\,ms} (\texttt{dfs\_recursive}), \texttt{14.018\,ms} (\texttt{dfs\_iterative}), and \texttt{10.587\,ms} (\texttt{bfs}).
+    \item Under tight limits (\texttt{--timeout 0.001 --mem-mb 16} on $5$ instances at $n=20$), \texttt{dfs\_recursive} and \texttt{dfs\_iterative} reported \texttt{TIMEOUT} on all $5$ instances, while \texttt{bfs} reported \texttt{MEMOUT} on all $5$ instances (and \texttt{MEMOUT} on $n=30, 50$ under \texttt{--mem-mb 16}).
+\end{itemize}
