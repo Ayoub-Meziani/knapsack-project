@@ -1,0 +1,22 @@
+\begin{algorithm}[H]
+\caption{Bottom-Up Dynamic Programming (tabulation) for the 0/1 knapsack}
+\begin{algorithmic}[1]
+\Require items $(w_i, v_i)_{i=1..n}$, capacity $W$
+\Ensure optimal value $K[n][W]$ and the selected items
+\State $best[c] \gets 0$ for $c = 0..W$ \Comment{base case $K[0][c]=0$}
+\State $take[i][c] \gets \textbf{false}$ for all $i, c$
+\For{$i \gets 1$ \textbf{to} $n$}
+  \For{$c \gets W$ \textbf{downto} $w_i$} \Comment{downward: each item used once}
+    \If{$best[c - w_i] + v_i > best[c]$}
+      \State $best[c] \gets best[c - w_i] + v_i$
+      \State $take[i][c] \gets \textbf{true}$
+    \EndIf
+  \EndFor
+\EndFor
+\State $c \gets W$; $S \gets \emptyset$
+\For{$i \gets n$ \textbf{downto} $1$} \Comment{reconstruction}
+  \If{$take[i][c]$} \State $S \gets S \cup \{i\}$; $c \gets c - w_i$ \EndIf
+\EndFor
+\State \Return $best[W], S$
+\end{algorithmic}
+\end{algorithm}
