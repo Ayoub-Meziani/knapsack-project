@@ -26,11 +26,11 @@ Bottom-Up DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)$ ($\mathcal{O}(W)$ if only t
 \end{table}
 
 \subsection{Theory versus Measurements}
-Table~\ref{tab:dp-by-n} (preliminary measurements, one machine) shows that the memory used by Top-Down matches the formula $8n(W+1)$: for $n=250$ and a mean capacity $W=56\,937$ the formula gives 113.9~MB, and the measured peak is 113.9~MB. Table~\ref{tab:dp-w} confirms that memory is proportional to $W$: from the lowest to the highest capacity range at $n=250$, memory grows from 12.9~MB to 205.7~MB, a factor of about 16.
+Table~\ref{tab:dp-by-n} shows that the memory used by Top-Down matches the formula $8n(W+1)$: for $n=250$ and a mean capacity $W=$~XX the formula gives XX~MB, and the measured peak is XX~MB. Table~\ref{tab:dp-w} confirms that memory is proportional to $W$: from the lowest to the highest capacity range at $n=250$, memory grows from XX~MB to XX~MB, a factor of about XX.
 
-Time grows more slowly than memory: over the same ranges it goes from 27.8~ms to 318.3~ms, a factor of about 11.5. This agrees with the analysis above: the worst case is $\Theta(nW)$, but only reachable states are computed, so the measured time is below the bound. The family results (Table~\ref{tab:dp-family}) illustrate it: \texttt{multiple\_optima} allocates as much memory as the other families (139.8~MB) but runs in 48.5~ms instead of about 270~ms.
+Time grows more slowly than memory: over the same ranges it goes from XX~ms to XX~ms, a factor of about XX. This agrees with the analysis above: the worst case is $\Theta(nW)$, but only reachable states are computed, so the measured time is below the bound. The family results (Table~\ref{tab:dp-family}) illustrate it: \texttt{multiple\_optima} allocates as much memory as the other families (XX~MB) but runs in XX~ms instead of about XX~ms.
 
-Across sizes, the mean time rises from 0.007~ms at $n=10$ to 208~ms at $n=250$ (Table~\ref{tab:dp-by-n}). It grows faster than linearly in $n$ because in this benchmark the capacity $W$ also grows with $n$, as predicted by $\mathcal{O}(nW)$.
+Across sizes, the mean time rises from XX~ms at $n=10$ to XX~ms at $n=250$ (Table~\ref{tab:dp-by-n}). It grows faster than linearly in $n$ because in this benchmark the capacity $W$ also grows with $n$, as predicted by $\mathcal{O}(nW)$.
 
 \subsection{Exhaustive Search versus Dynamic Programming}
 Exhaustive search (DFS, BFS) is $\mathcal{O}(2^n)$ in time, while DP is $\mathcal{O}(nW)$. DP therefore wins whenever $W$ is much smaller than $2^n/n$, and it loses its advantage when $W$ is huge. In memory, DFS is the cheapest ($\mathcal{O}(n)$), BFS the most expensive ($\mathcal{O}(2^n)$), and DP sits in between with a cost that depends on $W$ instead of $n$ alone. The empirical comparison on the instances solved by all approaches is given in Table~\ref{tab:dp-vs-exh}. % XX: fill when M2 and Ayoub results exist
