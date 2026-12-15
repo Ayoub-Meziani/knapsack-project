@@ -1,3 +1,4 @@
+```latex
 \section{Greedy Algorithms for the Fractional Knapsack}
 \label{sec:greedy}
 
@@ -10,7 +11,7 @@ In the fractional knapsack problem an item may be cut: the solution takes a frac
   \item \textbf{Lowest weight first} (\texttt{greedy\_weight}): items in increasing order of $w_i$.
   \item \textbf{Highest ratio first} (\texttt{greedy\_ratio}): items in decreasing order of $v_i/w_i$. The implementation compares $v_a/w_a > v_b/w_b$ as $v_a w_b > v_b w_a$ with 128-bit integers, so no rounding error can change the order.
 \end{itemize}
-In all three rules, ties are broken by the smaller dataset index, so every run returns the same solution. The only data structure is an array of $n$ item indices, sorted with \texttt{std::sort}; the instance itself is not modified. The algorithm returns the chosen items together with the fraction taken of each (1 for a whole item).
+In all three rules, ties are broken by the smaller dataset index, so every run returns the same solution for a given instance. The only data structure is an array of $n$ item indices, sorted with \texttt{std::sort}; the instance itself is not modified. The algorithm returns the chosen items together with the fraction taken of each (1 for a whole item).
 
 \subsection{Pseudocode}
 \begin{algorithm}[H]
@@ -57,23 +58,62 @@ The same argument does not work for the other two rules, and small examples show
 \end{itemize}
 
 \subsection{Discussion}
-\paragraph{Do the three strategies give the same solution?}
-Not in general. The three rules sort the items in different orders, so they usually fill the knapsack with different items; the solutions coincide only when the orders agree on the items that end up in the knapsack. In our benchmark the three solutions were identical on XX of XX instances.
 
-\paragraph{Which strategy gives the highest value?}
-The ratio rule. It is optimal for the fractional problem (Section~\ref{sec:greedy-proof}), so its value is at least the value of any other feasible fractional solution, including those of the other two rules. It is also at least the 0/1 optimum, since every 0/1 solution is a fractional solution. On all XX instances, \texttt{greedy\_ratio} was at least \texttt{greedy\_value}, \texttt{greedy\_weight} and \texttt{dp\_bottomup}; on average the other two rules reached XX\,\% and XX\,\% of its value.
+\paragraph{1. Do the three strategies always produce the same solution?}
+No. The three strategies use different sorting criteria and therefore may select different items and fractions. Based on the experimental results, all three strategies returned the same total value in 3,013 out of 15,000 benchmark instances, representing approximately 20.1\%. In the remaining 11,987 instances (79.9\%), their total values were not all equal.
 
-\paragraph{Does selecting items by highest value guarantee an optimal solution?}
-No. A valuable but heavy item can take the capacity that several items with a better ratio would use better (first example above). The rule is optimal only when the value order matches the ratio order on the items it takes. It was optimal on XX of XX instances.
+It is important to distinguish equality of total values from equality of selected items. The \texttt{chosen} column in the generated CSV file is empty, so the experiment does not provide enough information to verify whether the selected items and fractions were identical in those instances.
 
-\paragraph{Does selecting items by lowest weight guarantee an optimal solution?}
-No. Many light items of low value can fill the knapsack before a heavier item with a much better ratio (second example above). It was optimal on XX of XX instances.
+\paragraph{2. Which strategy produces the highest total value?}
+The Highest Value-to-Weight Ratio strategy (\texttt{greedy\_ratio}) produced the highest total value, or tied for the highest value, in all 15,000 benchmark instances. This is expected because the ratio strategy is optimal for the Fractional Knapsack Problem, as demonstrated in Section~\ref{sec:greedy-proof}.
 
-\paragraph{Why does the value-to-weight ratio guarantee optimality?}
-Because items can be cut, the knapsack is filled unit of weight by unit of weight, and each unit should carry the largest possible value. The ratio $v_i/w_i$ is exactly the value per unit of weight, so filling the knapsack in decreasing ratio order maximises the total; the exchange argument above makes this precise. The property depends on the items being divisible: for the 0/1 problem the ratio rule can fail (with $W=10$, $a=(1,2)$ and $b=(10,10)$, it takes $a$ and then cannot take $b$: value $2$ instead of $10$).
+The average value obtained by \texttt{greedy\_value} was approximately 92.23\% of the average value obtained by \texttt{greedy\_ratio}. For \texttt{greedy\_weight}, this percentage was approximately 91.43\%. These results show that selecting items by value-to-weight ratio makes better use of the available capacity.
 
-\paragraph{Do the three strategies have the same theoretical complexity?}
-Yes. They differ only in the comparison used by the sort, and every comparison costs $\mathcal{O}(1)$ (the ratio rule uses two 128-bit multiplications). All three run in $\mathcal{O}(n\log n)$ time and $\mathcal{O}(n)$ space.
+\paragraph{3. Does selecting the highest-value items first guarantee an optimal solution?}
+No. Selecting the item with the highest absolute value first does not guarantee an optimal solution because this rule ignores the item's weight.
 
-\paragraph{Is there a significant difference in empirical execution time?}
-No large difference is expected: the sort dominates and needs the same order of comparisons for the three rules. Small differences can come from the cost of one comparison and from the number of items scanned before the knapsack is full. At $n=10000$ the mean times were XX~ms (value), XX~ms (weight) and XX~ms (ratio).
+For example, with a capacity of 10, consider an item with weight 10 and value 10, and two items each with weight 5 and value 9. The Highest Value First strategy selects the first item and obtains a value of 10. However, selecting the other two items gives a total value of 18.
+
+In our experiments, \texttt{greedy\_value} reached the same value as the optimal ratio strategy in 6,526 out of 15,000 instances. This confirms that the strategy can sometimes be optimal, but it does not guarantee optimality in general.
+
+\paragraph{4. Does selecting the lightest items first guarantee an optimal solution?}
+No. Selecting the lightest items first ignores the value obtained per unit of weight and may fill the knapsack with low-value items.
+
+For example, with a capacity of 10, consider an item with weight 1 and value 1, and another item with weight 10 and value 100. The Lowest Weight First strategy takes the first item and then takes $9/10$ of the second item, obtaining a total value of 91. Taking the second item completely gives a value of 100.
+
+In our experiments, \texttt{greedy\_weight} reached the same value as the optimal ratio strategy in 4,551 out of 15,000 instances. Therefore, selecting the lightest items first does not guarantee an optimal solution.
+
+\paragraph{5. Why does selecting items according to their value-to-weight ratio guarantee an optimal solution?}
+Because items can be divided into fractions, the knapsack can be filled using the available weight capacity in the most valuable way. The ratio $v_i/w_i$ represents the value obtained per unit of weight. Therefore, selecting items in decreasing order of this ratio ensures that the available capacity is assigned first to the items that provide the greatest value per unit of weight.
+
+The exchange argument in Section~\ref{sec:greedy-proof} formally proves that replacing weight from a lower-ratio item with the same amount of weight from a higher-ratio item cannot decrease the total value. Consequently, the ratio-based strategy is optimal for the Fractional Knapsack Problem.
+
+This property depends on divisibility. It does not necessarily hold for the 0/1 Knapsack Problem, where each item must be either selected completely or rejected.
+
+\paragraph{6. Do the three strategies have the same theoretical time complexity?}
+Yes. All three strategies first sort the items according to their respective selection criteria. Sorting requires $\mathcal{O}(n\log n)$ time, while scanning the sorted items and filling the knapsack requires $\mathcal{O}(n)$ time.
+
+Therefore, the total worst-case time complexity of each strategy is:
+\[
+\mathcal{O}(n\log n)+\mathcal{O}(n)
+=\mathcal{O}(n\log n).
+\]
+
+Their auxiliary space complexity is $\mathcal{O}(n)$ because each strategy uses an array of item indices and stores the selected items. Although the comparison operations differ, their asymptotic complexities are the same.
+
+\paragraph{7. Is there a significant difference in their empirical execution times?}
+The measured execution times show that the three strategies have similar practical performance, with the ratio-based strategy being slightly slower on average.
+
+Across all 15,000 instances, the mean execution times were approximately:
+\begin{itemize}
+  \item \texttt{greedy\_value}: 0.106 ms.
+  \item \texttt{greedy\_weight}: 0.105 ms.
+  \item \texttt{greedy\_ratio}: 0.122 ms.
+\end{itemize}
+
+For the largest tested instances ($n=10,000$), the mean execution times were approximately 0.901 ms, 0.886 ms, and 1.016 ms, respectively.
+
+The slightly higher execution time of the ratio-based strategy can be explained by its comparison operation, which uses cross multiplication to compare ratios exactly. Nevertheless, all three strategies remain fast, and their measured execution times are close.
+
+These measurements describe the observed performance; no formal statistical significance test was conducted. Overall, the experiments show that the ratio-based strategy achieves the best solution quality with only a small increase in execution time.
+```
