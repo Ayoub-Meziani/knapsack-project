@@ -11,7 +11,8 @@
 \usepackage{booktabs}
 \usepackage{geometry}
 \usepackage{hyperref}
-\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 
 % Page configuration
 \geometry{margin=2.5cm}
@@ -31,36 +32,16 @@ Implementation and Experimental Performance Analysis}
 \tableofcontents
 \newpage
 
-\section{Introduction}
-
-\section{Problem Definition}
-
-\subsection{0/1 Knapsack Problem}
-\subsection{Fractional Knapsack Problem}
-
-\section{Algorithm Design and Implementation}
-
-\subsection{Exhaustive Search}
-\subsection{Dynamic Programming}
-\subsection{Greedy Algorithms}
-
-\section{Theoretical Complexity Analysis}
-
-\section{Experimental Setup}
-
-\subsection{Benchmark Datasets}
-\subsection{Experimental Environment}
-\subsection{Evaluation Metrics}
-
-\section{Experimental Results and Comparative Analysis}
-
-\subsection{Exhaustive Search Results}
-\subsection{Dynamic Programming Results}
-\subsection{Exhaustive Search versus Dynamic Programming}
-\subsection{Fractional Knapsack Greedy Strategies}
-\subsection{Results Visualization and Interpretation}
-
-\section{Conclusion}
+\input{sections/intro}
+\input{sections/problem}
+\input{sections/exhaustive}
+\input{sections/dp}
+\input{sections/dp_bottomup}
+\input{sections/complexity}
+\input{sections/greedy}
+\input{sections/setup}
+\input{sections/conclusion}
+\input{sections/contributions}
 
 \begin{thebibliography}{9}
 
