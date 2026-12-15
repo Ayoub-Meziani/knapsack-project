@@ -1,16 +1,16 @@
 #include "../algorithms.hpp"
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <new>
 #include <vector>
 
 namespace {
 
-// Sentinel values stored in memo table:
-// UNVISITED: state (i, c) has not been computed yet
-// COMPUTING: currently on the active recursion stack (used if aborted/unsettled)
+// UNVISITED: state (i, c) has not been computed yet.
+// NEG_INF: signal value returned when the time limit is reached.
 constexpr long long UNVISITED = std::numeric_limits<long long>::min();
-constexpr long long COMPUTING = std::numeric_limits<long long>::min() + 1;
 constexpr long long NEG_INF   = std::numeric_limits<long long>::min() / 4;
 
 struct TopDownSolver {
@@ -18,8 +18,8 @@ struct TopDownSolver {
     const Limits& lim;
     int n;
     long long W;
-    std::size_t stride; // W + 1
-    std::vector<long long> memo;
+    std::size_t stride; // W + 1 (one row of the memo table)
+    std::vector<long long> memo; // flat table, n rows x (W+1) columns
     std::uint64_t ops = 0;
     bool timed_out = false;
 
@@ -31,6 +31,7 @@ struct TopDownSolver {
         return static_cast<std::size_t>(i) * stride + static_cast<std::size_t>(c);
     }
 
+    // Allocates the full memo table. Returns false -> MEMOUT.
     bool allocate_ok(long long& peak_bytes) {
         if (n <= 0 || W <= 0 || in.items.empty()) {
             peak_bytes = 0;
@@ -38,9 +39,10 @@ struct TopDownSolver {
         }
         std::size_t total_cells = static_cast<std::size_t>(n) * stride;
         if (total_cells / stride != static_cast<std::size_t>(n)) {
-            return false; // overflow
+            return false; // size_t overflow
         }
-        long long bytes = static_cast<long long>(total_cells) * static_cast<long long>(sizeof(long long));
+        long long bytes = static_cast<long long>(total_cells) *
+                          static_cast<long long>(sizeof(long long));
         if (lim.too_big(bytes)) {
             return false;
         }
@@ -53,66 +55,58 @@ struct TopDownSolver {
         return true;
     }
 
+    // F(i, c): best value using items i..n-1 with remaining capacity c.
     long long dfs(int i, long long c) {
+        // Check the clock only every 65536 calls to keep the overhead low.
         if (((++ops) & 0xFFFFULL) == 0ULL && lim.expired()) {
             timed_out = true;
             return NEG_INF;
         }
+        // Base cases: no items left or no capacity left.
         if (i >= n || c <= 0) {
             return 0;
         }
 
-        std::size_t pos = idx(i, c);
-        long long cur = memo[pos];
-        if (cur != UNVISITED && cur != COMPUTING) {
-            return cur;
+        const std::size_t pos = idx(i, c);
+        if (memo[pos] != UNVISITED) {
+            return memo[pos]; // already computed: this is the memoization
         }
-
-        memo[pos] = COMPUTING;
 
         // Option 1: skip item i
         long long best = dfs(i + 1, c);
-        if (timed_out) {
-            return NEG_INF;
-        }
+        if (timed_out) return NEG_INF;
 
         // Option 2: take item i if it fits
         const Item& item = in.items[static_cast<std::size_t>(i)];
         if (item.w >= 0 && item.w <= c) {
             long long take_rest = dfs(i + 1, c - item.w);
-            if (timed_out) {
-                return NEG_INF;
-            }
-            if (take_rest > NEG_INF / 2) {
-                long long take_val = item.v + take_rest;
-                if (take_val > best) {
-                    best = take_val;
-                }
-            }
+            if (timed_out) return NEG_INF;
+            best = std::max(best, item.v + take_rest);
         }
 
         memo[pos] = best;
         return best;
     }
 
+    // Value of a state that was already visited (base cases give 0).
     long long state_val(int i, long long c) const {
-        if (i >= n || c <= 0) {
-            return 0;
-        }
-        long long val = memo[idx(i, c)];
-        return (val == UNVISITED || val == COMPUTING) ? 0 : val;
+        if (i >= n || c <= 0) return 0;
+        return memo[idx(i, c)];
     }
 
+    // Walk from (0, W): take item i only if taking it is strictly better
+    // than skipping it. On ties we skip (so the result is deterministic).
+    // Every state read here was visited by dfs, because dfs from (i, c)
+    // always explores both (i+1, c) and (i+1, c - w_i) when the item fits.
     std::vector<int> reconstruct() const {
         std::vector<int> chosen;
         long long c = W;
         for (int i = 0; i < n && c > 0; ++i) {
             const Item& item = in.items[static_cast<std::size_t>(i)];
-            long long skip_val = state_val(i + 1, c);
-            long long cur_val  = state_val(i, c);
             if (item.w >= 0 && item.w <= c) {
+                long long skip_val = state_val(i + 1, c);
                 long long take_val = item.v + state_val(i + 1, c - item.w);
-                if (cur_val == take_val && take_val > skip_val) {
+                if (take_val > skip_val) {
                     chosen.push_back(item.index);
                     c -= item.w;
                 }
