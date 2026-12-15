@@ -1,0 +1,21 @@
+\section{Dynamic Programming: Discussion}
+\label{sec:dp-results}
+
+\paragraph{Do both implementations always return the same optimal value?}
+Yes. Both compute the same function $F(0,W)$ and differ only in evaluation order: on demand (top-down) versus row by row (bottom-up). On all XX instances where both finished, the values were identical (Table~\ref{tab:dp-compare}). The selected item sets may differ on ties, so solutions were validated through total weight and total value.
+
+\paragraph{Advantages and limitations of memoization and tabulation.}
+Memoization follows the recurrence directly and only computes reachable states, which saves time when many states are unreachable. Its limits are the recursion overhead, a call-stack depth of $\mathcal{O}(n)$, poorer cache locality, and, in our implementation, a fully allocated table. Tabulation uses loops with sequential memory access (cache-friendly), has no stack problem, and can use an $\mathcal{O}(W)$ rolling array if only the value is needed. Its limits are that it computes all $n(W+1)$ states, including useless ones, and that reconstructing the solution needs the full table.
+
+\paragraph{Is one implementation consistently faster?}
+XX. % e.g. "Bottom-Up was faster on XX of YY instances, by a factor of about Z"
+The expected reason is that tabulation avoids function-call overhead and accesses memory sequentially, while top-down can win only when few states are reachable.
+
+\paragraph{How does the capacity affect time and memory?}
+Both grow linearly with $W$: the table has $n(W+1)$ cells, so memory is $8n(W+1)$ bytes and time is proportional to the number of computed states. Table~\ref{tab:dp-w} shows that when $W$ goes from XX to XX, time goes from XX ms to XX ms and memory from XX MB to XX MB.
+
+\paragraph{Why can DP solve larger instances than exhaustive search?}
+Exhaustive search explores up to $2^n$ decision paths. Many paths reach the same pair $(i,c)$ (overlapping subproblems), and DP solves each pair once, so the work is at most $n(W+1)$ states instead of $2^n$ paths. For $n=40$ and $W=1000$ this is about $4\cdot10^4$ states against about $10^{12}$ paths. The largest instance solved by DFS/BFS was $n=$~XX, while DP solved $n=$~XX.
+
+\paragraph{Does DP always perform efficiently when the capacity becomes very large?}
+No. $\mathcal{O}(nW)$ is pseudo-polynomial: $W$ is exponential in its bit length. With $W=10^9$ and $n=100$, the table would need about 800~GB, so our program returns \texttt{MEMOUT} before allocating. On instance XX the program reported XX (\texttt{MEMOUT}/\texttt{TIMEOUT}). Alternatives for huge $W$ include DP over values, branch and bound, meet-in-the-middle, and an FPTAS.

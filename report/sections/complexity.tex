@@ -1,11 +1,28 @@
 \section{Complexity and Resource Analysis}
 
-\subsection{Time and Space Complexity}
-The state space $(i, c)$ has $(n + 1)(W + 1)$ pairs, with $\mathcal{O}(1)$ work per transition. In the worst case, top-down dynamic programming takes $\mathcal{O}(nW)$ time and $\mathcal{O}(nW)$ space for memoization storage, plus up to $\mathcal{O}(n)$ recursion call-stack depth.
+\subsection{Time and Space Complexity of Top-Down DP}
+There are at most $n(W+1)$ distinct stored states $(i,c)$, and each is computed once with $\mathcal{O}(1)$ work (one comparison, at most two lookups). Hence the worst-case time is $\mathcal{O}(nW)$. The memo table uses $n(W+1)$ cells of 8 bytes, i.e.\ $8n(W+1)$ bytes, so the space is $\mathcal{O}(nW)$, plus an $\mathcal{O}(n)$ recursion stack. For example, $n=1000$ and $W=10^6$ would need about 8~GB, which is why the \texttt{MEMOUT} guard exists.
 
-Because $W$ is an integer magnitude rather than polynomial in the input encoding length $\mathcal{O}(n \log W)$, this complexity is \emph{pseudo-polynomial}: when $W$ grows exponentially in the number of bits needed to represent it, $\mathcal{O}(nW)$ becomes exponential in input size.
+\textbf{Reachable states.} Top-down evaluation only computes the states reachable from $(0,W)$. This can reduce \emph{time}, since at level $i$ at most $\min(2^i, W+1)$ distinct capacities can occur. It does \emph{not} reduce \emph{memory} in our implementation, because the full table is allocated and initialised at the start. A hash map would give truly sparse memory, at the cost of slower lookups. The worst case (many reachable states) remains $\Theta(nW)$, and recursion adds function-call overhead compared with a loop.
 
-\subsection{Reachable States, Memoization Overhead, and Limits}
-Unlike a bottom-up table that systematically visits every entry in the grid, top-down memoization evaluates states on demand starting from $(0, W)$. When weights are large relative to remaining capacity or branches are skipped, only a subset of states may be reached, though worst-case instances still explore many states and incur recursive call overhead.
+\subsection{Pseudo-Polynomial Complexity}
+The capacity $W$ can be written with only $b=\lceil\log_2 W\rceil$ bits, so the input size is $\mathcal{O}(n\log W)$ bits. Since $nW = n\cdot 2^{b}$, the complexity $\mathcal{O}(nW)$ is exponential in the number of bits of $W$: the algorithm is \emph{pseudo-polynomial}, not polynomial. It is efficient when $W$ is moderate, but it becomes impractical (memory first, then time) when $W$ is very large.
 
-Memory limits (\texttt{MEMOUT}) guard against over-allocating memory prior to full table construction, and timeout checks (\texttt{TIMEOUT}) allow long-running executions to stop cleanly under \texttt{Limits} constraints.
+\subsection{Theoretical Comparison}
+\begin{table}[H]
+\centering
+\caption{Theoretical worst-case complexity of the $0/1$ Knapsack algorithms}
+\begin{tabular}{lll}
+\toprule
+Algorithm & Time & Space \\
+\midrule
+Recursive / Iterative DFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(n)$ \\
+BFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(2^n)$ \\
+Top-Down DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)+\mathcal{O}(n)$ stack \\
+Bottom-Up DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)$ (or $\mathcal{O}(W)$ if only the value is needed) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Theory versus Measurements}
+Doubling $W$ doubles the number of states, so the time and memory of both DP versions should roughly double. Our measurements (Table~\ref{tab:dp-w}) show XX. % fill in tomorrow if needed
