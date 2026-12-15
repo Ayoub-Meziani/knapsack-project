@@ -1,0 +1,63 @@
+\section{Top-Down Dynamic Programming (Memoization)}
+
+\subsection{Principle}
+The $0/1$ Knapsack problem has two properties that make dynamic programming applicable:
+\emph{optimal substructure} (an optimal solution for items $i..n-1$ and capacity $c$ contains an optimal solution of the remaining subproblem after the decision on item $i$) and \emph{overlapping subproblems} (many different sequences of decisions lead to the same pair $(i,c)$). The plain recursive DFS recomputes each such pair every time it reaches it, which costs $\mathcal{O}(2^n)$. The top-down approach stores each result the first time it is computed, so every state is solved at most once.
+
+\subsection{State, Base Cases, and Recurrence}
+Let item $i$ have weight $w_i$, value $v_i$ and dataset index $\texttt{item.index}$ (1-based). Internally items are numbered $0,\dots,n-1$. We define $F(i,c)$ as the maximum total value achievable using only items $i,\dots,n-1$ with remaining capacity $c\in\{0,\dots,W\}$. The answer of the problem is $F(0,W)$.
+
+\begin{itemize}
+  \item \textbf{Base cases:} $F(i,c)=0$ if $i=n$ (no item left) or $c=0$ (no capacity left).
+  \item \textbf{Recurrence:} for $i<n$ and $c>0$,
+  \begin{align*}
+    \text{skip} &= F(i+1,c),\\
+    \text{take} &= \begin{cases} v_i+F(i+1,c-w_i) & \text{if } w_i\le c,\\ -\infty & \text{otherwise,}\end{cases}\\
+    F(i,c) &= \max(\text{skip},\text{take}).
+  \end{align*}
+\end{itemize}
+
+\subsection{Data Structures and Implementation Details}
+\begin{itemize}
+  \item \texttt{memo}: a flat \texttt{vector<long long>} with $n\cdot(W+1)$ cells, where $F(i,c)$ is stored at position $i\cdot(W+1)+c$. Every cell is initialised to the sentinel \texttt{UNVISITED}. Base cases are not stored (they are returned directly).
+  \item The recursion is implemented by the function \texttt{dfs(i,c)}. Its call-stack depth is at most $n$.
+  \item \textbf{Resource limits:} before allocating the table, \texttt{dp\_topdown} checks \texttt{lim.too\_big(bytes)} and returns \texttt{MEMOUT} if the table would be too large. During the recursion, \texttt{lim.expired()} is checked every $2^{16}$ calls; when the time budget is exceeded the run stops and returns \texttt{TIMEOUT}. The peak memory (\texttt{peak\_bytes}) is recorded. Timing itself is measured by the runner.
+\end{itemize}
+
+\begin{algorithm}[H]
+\caption{Top-Down DP for $0/1$ Knapsack}
+\begin{algorithmic}[1]
+\Function{TopDown}{items, $W$}
+  \State allocate $memo[0..n-1][0..W]$ filled with \textsc{Unvisited} \Comment{MEMOUT if too large}
+  \State $best \gets F(0,W)$ \Comment{TIMEOUT if time limit reached}
+  \State $chosen \gets$ \Call{Reconstruct}{}
+  \State \Return $best$, $chosen$
+\EndFunction
+\Statex
+\Function{F}{$i,c$}
+  \If{$i=n$ \textbf{or} $c=0$} \State \Return $0$ \EndIf
+  \If{$memo[i][c]\neq\textsc{Unvisited}$} \State \Return $memo[i][c]$ \EndIf
+  \State $best \gets F(i+1,c)$ \Comment{skip item $i$}
+  \If{$w_i\le c$}
+    \State $best \gets \max\big(best,\; v_i+F(i+1,c-w_i)\big)$ \Comment{take item $i$}
+  \EndIf
+  \State $memo[i][c]\gets best$
+  \State \Return $best$
+\EndFunction
+\Statex
+\Function{Reconstruct}{}
+  \State $c\gets W$; \; $chosen\gets\emptyset$
+  \For{$i=0$ \textbf{to} $n-1$ \textbf{while} $c>0$}
+    \If{$w_i\le c$ \textbf{and} $v_i+memo(i{+}1,c{-}w_i) > memo(i{+}1,c)$}
+      \State append $index_i$ to $chosen$; \; $c\gets c-w_i$
+    \EndIf
+  \EndFor
+  \State \Return $chosen$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+Here $memo(i,c)$ denotes the stored value, and $0$ when $i=n$ or $c=0$. During reconstruction an item is taken only if taking it is \emph{strictly} better than skipping it; on ties the item is skipped, which makes the output deterministic. Every state read during reconstruction was already visited by the recursion. For $0/1$ Knapsack the \texttt{fraction} field is left empty.
+
+\subsection{Validation}
+Top-Down was cross-checked against Bottom-Up on XX benchmark instances. The optimal values were identical on XX/XX instances and every returned solution satisfied $\sum w_i\le W$ and $\sum v_i=$ reported value. Two different optimal item sets can exist, so solutions were compared through their value and validity, not through the item lists. Timing and memory results are given in Section~\ref{sec:dp-results}.

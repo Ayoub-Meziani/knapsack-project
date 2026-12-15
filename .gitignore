@@ -2,14 +2,19 @@
 data/*
 !data/.gitkeep
 
-# Build output
-bin/
+# Build output (bin/.gitkeep stays so the folder exists)
+bin/*
+!bin/.gitkeep
 *.o
 *.exe
 
 # Local test runs (only the final campaign CSVs are committed, by Ayoub)
 results/*.csv
 !results/final_*.csv
+# Full greedy CSV (200 MB, with the chosen items) and compressed copies stay local:
+# results/final_greedy.csv is the committed light copy (chosen column emptied)
+results/final_greedy_full.csv
+results/*.gz
 
 # LaTeX build files
 *.aux

@@ -1,0 +1,51 @@
+\section{Dynamic Programming: Experimental Results and Discussion}
+\label{sec:dp-results}
+
+\subsection{Experimental Notes}
+The measurements of this section come from the benchmark provided with the project (10 instance families per size). Each instance was run XX times and the mean time is reported. Time and memory limits are those of the final campaign (10~s and 1024~MB per run). A run that exceeds a limit is reported as \texttt{TIMEOUT} or \texttt{MEMOUT}; no time is estimated for it. The solutions returned by Top-Down were verified by the runner (total weight at most $W$ and total value equal to the reported value): all XX instances at $n=10$ and $n=20$ and all XX instances of Table~\ref{tab:dp-by-n} were valid. The tables below are produced by \texttt{scripts/m3\_tables.py} from the final campaign results.
+
+\subsection{Result Tables}
+\input{tables/dp_tables}
+
+\subsection{Discussion}
+
+\paragraph{Do both implementations always return the same optimal value?}
+Both compute the same function $F(0,W)$ and differ only in evaluation order: on demand (top-down) or row by row (bottom-up). The returned item sets may differ on ties, so solutions are compared through their value and validity. Top-Down returned valid solutions on all instances of Table~\ref{tab:dp-by-n}. The comparison of values with Bottom-Up gave XX mismatches over XX instances (Table~\ref{tab:dp-compare}). % XX: fill when dp_bottomup results exist
+
+\paragraph{What are the advantages and limitations of memoization and tabulation?}
+Memoization follows the recurrence directly and only computes reachable states, which saves time when many states are never reached (Table~\ref{tab:dp-family}). Its limits are the recursion overhead, a call-stack depth of $\mathcal{O}(n)$, poorer cache locality, and, in our implementation, a fully allocated table, so memory gains nothing from unreachable states. Tabulation uses loops with sequential memory access (cache-friendly), has no stack problem, and can use an $\mathcal{O}(W)$ rolling array when only the value is needed. Its limits are that it computes all $n(W+1)$ states, including useless ones, and that reconstructing the solution needs the whole table.
+
+\paragraph{Is one implementation consistently faster?}
+XX. % XX: e.g. "Bottom-Up was faster on XX of YY instances, by a factor of about Z" -- needs dp_bottomup results
+The expected reason is that tabulation avoids function-call overhead and accesses memory sequentially, while top-down can win only when few states are reachable. The family results already show that Top-Down time depends strongly on reachability: for $n=250$, \texttt{multiple\_optima} runs in XX~ms against about XX~ms for families with a similar capacity.
+
+\paragraph{How does the capacity affect time and memory?}
+Memory grows exactly linearly with $W$, since the table has $n(W+1)$ cells of 8 bytes. For $n=250$ (Table~\ref{tab:dp-w}), going from the lowest to the highest capacity range raises memory from XX~MB to XX~MB (a factor of about XX). Time grows more slowly, from XX~ms to XX~ms (a factor of about XX), because top-down evaluation only visits the states reachable from $(0,W)$, whereas the full table is allocated in any case. The family table shows the same effect: \texttt{multiple\_optima} uses as much memory as the other families (XX~MB) but runs in XX~ms instead of about XX~ms.
+
+\paragraph{Why can DP solve larger instances than exhaustive search?}
+Exhaustive search explores up to $2^n$ decision paths. Many paths reach the same pair $(i,c)$ (overlapping subproblems), and DP solves each pair once, so the work is at most $n(W+1)$ states instead of $2^n$ paths. In our benchmark, Top-Down solved every instance up to $n=$~XX in at most XX~ms on average (Table~\ref{tab:dp-by-n}), whereas $2^{n}$ paths are out of reach for any exhaustive method at that size. The largest size solved by DFS/BFS was $n=$~XX, while DP solved $n=$~XX (Table~\ref{tab:dp-vs-exh}). % XX: needs M2 results
+
+\paragraph{Does DP always perform efficiently when the capacity becomes very large?}
+No. The complexity $\mathcal{O}(nW)$ is pseudo-polynomial: $W$ is exponential in its bit length, so a very large capacity makes the table impossible to store. With the memory limit of 1024~MB, the table cannot exceed about $1.3\cdot10^8$ cells. At $n=4000$ the benchmark capacities reach $2.1\cdot10^6$, which would need about 68~GB, and at $n=10000$ they reach $5.9\cdot10^6$, about 468~GB (computed from $8n(W+1)$). Our runs at large sizes gave XX \texttt{OK} and XX \texttt{MEMOUT} (Table~\ref{tab:dp-limits}). % XX: fill after running n >= 650
+This shows that the cost of DP depends on $W$ and not only on $n$. Alternatives for huge $W$ are a DP over values, branch and bound, meet-in-the-middle, and an FPTAS.
+
+\subsection{Comparison with Exhaustive Search}
+Table~\ref{tab:dp-vs-exh} compares DP with DFS and BFS on the instances solved by all methods.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Exhaustive search versus dynamic programming (theory, and measurements on the instances solved by all methods).}
+\label{tab:dp-vs-exh}
+\begin{tabular}{llllll}
+\toprule
+Algorithm & Time & Space & Largest $n$ solved & Time at $n=20$ (ms) & Correct \\
+\midrule
+Recursive DFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(n)$ & XX & XX & XX \\
+Iterative DFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(n)$ & XX & XX & XX \\
+BFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(2^n)$ & XX & XX & XX \\
+Top-Down DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)$ & XX & XX & XX \\
+Bottom-Up DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)$ & XX & XX & XX \\
+\bottomrule
+\end{tabular}
+\end{table}

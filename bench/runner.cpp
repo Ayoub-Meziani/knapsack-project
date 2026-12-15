@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <sstream>
@@ -69,11 +70,13 @@ static std::vector<Algo> pick(const std::string& spec) {
     return out;
 }
 
+// Prints a value: whole numbers without decimals (3310), others with 6 decimals (3502.038168).
+// Uses streams, not printf("%lld"), which old MinGW runtimes print wrongly.
 static std::string num(double x) {
-    char b[48];
-    if (x == (double)(long long)x) std::snprintf(b, sizeof b, "%lld", (long long)x);
-    else std::snprintf(b, sizeof b, "%.6f", x);
-    return b;
+    if (x == (double)(long long)x) return std::to_string((long long)x);
+    std::ostringstream o;
+    o << std::fixed << std::setprecision(6) << x;
+    return o.str();
 }
 
 static std::string chosen_str(const Result& r) {

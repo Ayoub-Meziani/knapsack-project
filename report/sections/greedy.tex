@@ -1,0 +1,79 @@
+\section{Greedy Algorithms for the Fractional Knapsack}
+\label{sec:greedy}
+
+\subsection{Problem and Principle}
+In the fractional knapsack problem an item may be cut: the solution takes a fraction $x_i\in[0,1]$ of each item $i$, and the goal is to maximise $\sum_i x_i v_i$ subject to $\sum_i x_i w_i \le W$. A greedy algorithm builds the solution in one pass and never undoes a decision. It sorts the items by a selection rule, takes whole items in that order while they fit, then takes the fraction of the next item that exactly fills the knapsack, and stops. The fraction taken of item $k$ is $(W-\mathit{load})/w_k$, where $\mathit{load}$ is the weight already in the knapsack.
+
+\subsection{The Three Selection Rules}
+\begin{itemize}
+  \item \textbf{Highest value first} (\texttt{greedy\_value}): items in decreasing order of $v_i$.
+  \item \textbf{Lowest weight first} (\texttt{greedy\_weight}): items in increasing order of $w_i$.
+  \item \textbf{Highest ratio first} (\texttt{greedy\_ratio}): items in decreasing order of $v_i/w_i$. The implementation compares $v_a/w_a > v_b/w_b$ as $v_a w_b > v_b w_a$ with 128-bit integers, so no rounding error can change the order.
+\end{itemize}
+In all three rules, ties are broken by the smaller dataset index, so every run returns the same solution. The only data structure is an array of $n$ item indices, sorted with \texttt{std::sort}; the instance itself is not modified. The algorithm returns the chosen items together with the fraction taken of each (1 for a whole item).
+
+\subsection{Pseudocode}
+\begin{algorithm}[H]
+\caption{Greedy algorithm for the fractional knapsack (one selection rule)}
+\begin{algorithmic}[1]
+\Function{Greedy}{items, $W$, rule}
+  \State $order \gets (0,\dots,n-1)$ sorted by rule \Comment{ties: smaller index first}
+  \State $load \gets 0$; \; $value \gets 0$; \; $chosen \gets \emptyset$
+  \For{each $k$ in $order$}
+    \If{$load + w_k \le W$} \Comment{the whole item fits}
+      \State $load \gets load + w_k$; \; $value \gets value + v_k$
+      \State append $(index_k, 1)$ to $chosen$
+    \Else \Comment{fill the remaining room, then stop}
+      \State $room \gets W - load$
+      \If{$room > 0$}
+        \State $f \gets room / w_k$; \; $value \gets value + f\cdot v_k$
+        \State append $(index_k, f)$ to $chosen$
+      \EndIf
+      \State \textbf{break}
+    \EndIf
+  \EndFor
+  \State \Return $value$, $chosen$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complexity}
+Sorting the $n$ indices costs $\mathcal{O}(n\log n)$ comparisons (\texttt{std::sort} is an introsort, so this is also the worst case), and each comparison costs $\mathcal{O}(1)$. The scan that fills the knapsack is $\mathcal{O}(n)$. The worst-case time is therefore $\mathcal{O}(n\log n)$ for the three rules. The extra space is $\mathcal{O}(n)$ for the sorted index array (reported as \texttt{peak\_bytes} $=4n$ bytes), plus $\mathcal{O}(n)$ for the returned solution. Unlike dynamic programming, the cost does not depend on the capacity $W$.
+
+\subsection{Optimality of the Ratio Rule}
+\label{sec:greedy-proof}
+Number the items so that $v_1/w_1 \ge v_2/w_2 \ge \dots \ge v_n/w_n$ (all $w_i>0$, $v_i\ge 0$). If $\sum_i w_i \le W$, the greedy algorithm takes every item, which is optimal. Otherwise it returns $x$ with $x_1=\dots=x_{k-1}=1$, $0\le x_k<1$ and $x_i=0$ for $i>k$, and it uses exactly the capacity $W$.
+
+Let $y$ be an optimal solution. We may assume that $y$ also uses exactly $W$: if it did not, some $y_i<1$ could be increased without decreasing the value. If $y\ne x$, let $j$ be the first item with $y_j\ne x_j$. Since $x_j$ is the largest amount of item $j$ that fits after items $1,\dots,j-1$, we have $y_j<x_j$. Both solutions use exactly $W$ and agree before $j$, so some later item $l>j$ has $y_l>x_l$. Move $\delta=\min\{(x_j-y_j)w_j,\,(y_l-x_l)w_l\}>0$ units of weight from item $l$ to item $j$:
+\[
+y_j \gets y_j+\delta/w_j, \qquad y_l \gets y_l-\delta/w_l .
+\]
+The total weight does not change and the value changes by $\delta\,(v_j/w_j - v_l/w_l)\ge 0$, because $j<l$. The new $y$ is therefore still optimal, and now $y_j=x_j$ or $y_l=x_l$. Repeating this exchange position by position turns $y$ into $x$ after finitely many steps without ever decreasing the value, so $x$ is optimal.
+
+The same argument does not work for the other two rules, and small examples show that they are not optimal:
+\begin{itemize}
+  \item \textbf{Highest value first.} $W=10$, items $a=(w=10,v=10)$, $b=(5,9)$, $c=(5,9)$. The rule takes $a$ and fills the knapsack: value $10$. Taking $b$ and $c$ gives $18$.
+  \item \textbf{Lowest weight first.} $W=10$, items $a=(1,1)$, $b=(10,100)$. The rule takes $a$, then $9/10$ of $b$: value $91$. Taking $b$ alone gives $100$.
+\end{itemize}
+
+\subsection{Discussion}
+\paragraph{Do the three strategies give the same solution?}
+Not in general. The three rules sort the items in different orders, so they usually fill the knapsack with different items; the solutions coincide only when the orders agree on the items that end up in the knapsack. In our benchmark the three solutions were identical on XX of XX instances.
+
+\paragraph{Which strategy gives the highest value?}
+The ratio rule. It is optimal for the fractional problem (Section~\ref{sec:greedy-proof}), so its value is at least the value of any other feasible fractional solution, including those of the other two rules. It is also at least the 0/1 optimum, since every 0/1 solution is a fractional solution. On all XX instances, \texttt{greedy\_ratio} was at least \texttt{greedy\_value}, \texttt{greedy\_weight} and \texttt{dp\_bottomup}; on average the other two rules reached XX\,\% and XX\,\% of its value.
+
+\paragraph{Does selecting items by highest value guarantee an optimal solution?}
+No. A valuable but heavy item can take the capacity that several items with a better ratio would use better (first example above). The rule is optimal only when the value order matches the ratio order on the items it takes. It was optimal on XX of XX instances.
+
+\paragraph{Does selecting items by lowest weight guarantee an optimal solution?}
+No. Many light items of low value can fill the knapsack before a heavier item with a much better ratio (second example above). It was optimal on XX of XX instances.
+
+\paragraph{Why does the value-to-weight ratio guarantee optimality?}
+Because items can be cut, the knapsack is filled unit of weight by unit of weight, and each unit should carry the largest possible value. The ratio $v_i/w_i$ is exactly the value per unit of weight, so filling the knapsack in decreasing ratio order maximises the total; the exchange argument above makes this precise. The property depends on the items being divisible: for the 0/1 problem the ratio rule can fail (with $W=10$, $a=(1,2)$ and $b=(10,10)$, it takes $a$ and then cannot take $b$: value $2$ instead of $10$).
+
+\paragraph{Do the three strategies have the same theoretical complexity?}
+Yes. They differ only in the comparison used by the sort, and every comparison costs $\mathcal{O}(1)$ (the ratio rule uses two 128-bit multiplications). All three run in $\mathcal{O}(n\log n)$ time and $\mathcal{O}(n)$ space.
+
+\paragraph{Is there a significant difference in empirical execution time?}
+No large difference is expected: the sort dominates and needs the same order of comparisons for the three rules. Small differences can come from the cost of one comparison and from the number of items scanned before the knapsack is full. At $n=10000$ the mean times were XX~ms (value), XX~ms (weight) and XX~ms (ratio).
