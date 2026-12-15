@@ -2,8 +2,9 @@
 data/*
 !data/.gitkeep
 
-# Build output
-bin/
+# Build output (bin/.gitkeep stays so the folder exists)
+bin/*
+!bin/.gitkeep
 *.o
 *.exe
 
