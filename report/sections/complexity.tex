@@ -1,9 +1,9 @@
 \section{Complexity and Resource Analysis}
 
 \subsection{Time and Space Complexity of Top-Down DP}
-There are at most $n(W+1)$ distinct stored states $(i,c)$, and each is computed once with $\mathcal{O}(1)$ work (one comparison, at most two lookups). Hence the worst-case time is $\mathcal{O}(nW)$. The memo table uses $n(W+1)$ cells of 8 bytes, i.e.\ $8n(W+1)$ bytes, so the space is $\mathcal{O}(nW)$, plus an $\mathcal{O}(n)$ recursion stack. For example, $n=1000$ and $W=10^6$ would need about 8~GB, which is why the \texttt{MEMOUT} guard exists.
+There are at most $n(W+1)$ distinct stored states $(i,c)$, and each is computed once with $\mathcal{O}(1)$ work (one comparison and at most two table lookups). Hence the worst-case time is $\mathcal{O}(nW)$. The memo table has $n(W+1)$ cells of 8 bytes, i.e.\ $8n(W+1)$ bytes, so the space is $\mathcal{O}(nW)$, plus an $\mathcal{O}(n)$ recursion stack. Base cases ($i=n$ or $c=0$) are never stored. For example, $n=1000$ and $W=10^6$ would need about 8~GB, which is why the \texttt{MEMOUT} guard exists.
 
-\textbf{Reachable states.} Top-down evaluation only computes the states reachable from $(0,W)$. This can reduce \emph{time}, since at level $i$ at most $\min(2^i, W+1)$ distinct capacities can occur. It does \emph{not} reduce \emph{memory} in our implementation, because the full table is allocated and initialised at the start. A hash map would give truly sparse memory, at the cost of slower lookups. The worst case (many reachable states) remains $\Theta(nW)$, and recursion adds function-call overhead compared with a loop.
+\textbf{Reachable states.} Top-down evaluation only computes the states reachable from $(0,W)$. This can reduce \emph{time}: at level $i$ at most $\min(2^i, W+1)$ distinct capacities can occur. It does \emph{not} reduce \emph{memory} in our implementation, because the whole table is allocated and initialised before the recursion starts. A hash map would give truly sparse memory, at the cost of slower lookups. The worst case (many reachable states) remains $\Theta(nW)$, and recursion adds function-call overhead compared with a loop.
 
 \subsection{Pseudo-Polynomial Complexity}
 The capacity $W$ can be written with only $b=\lceil\log_2 W\rceil$ bits, so the input size is $\mathcal{O}(n\log W)$ bits. Since $nW = n\cdot 2^{b}$, the complexity $\mathcal{O}(nW)$ is exponential in the number of bits of $W$: the algorithm is \emph{pseudo-polynomial}, not polynomial. It is efficient when $W$ is moderate, but it becomes impractical (memory first, then time) when $W$ is very large.
@@ -12,6 +12,7 @@ The capacity $W$ can be written with only $b=\lceil\log_2 W\rceil$ bits, so the 
 \begin{table}[H]
 \centering
 \caption{Theoretical worst-case complexity of the $0/1$ Knapsack algorithms}
+\label{tab:theory}
 \begin{tabular}{lll}
 \toprule
 Algorithm & Time & Space \\
@@ -19,10 +20,17 @@ Algorithm & Time & Space \\
 Recursive / Iterative DFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(n)$ \\
 BFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(2^n)$ \\
 Top-Down DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)+\mathcal{O}(n)$ stack \\
-Bottom-Up DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)$ (or $\mathcal{O}(W)$ if only the value is needed) \\
+Bottom-Up DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)$ ($\mathcal{O}(W)$ if only the value is needed) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Theory versus Measurements}
-Doubling $W$ doubles the number of states, so the time and memory of both DP versions should roughly double. Our measurements (Table~\ref{tab:dp-w}) show XX. % fill in tomorrow if needed
+Table~\ref{tab:dp-by-n} (preliminary measurements, one machine) shows that the memory used by Top-Down matches the formula $8n(W+1)$: for $n=250$ and a mean capacity $W=56\,937$ the formula gives 113.9~MB, and the measured peak is 113.9~MB. Table~\ref{tab:dp-w} confirms that memory is proportional to $W$: from the lowest to the highest capacity range at $n=250$, memory grows from 12.9~MB to 205.7~MB, a factor of about 16.
+
+Time grows more slowly than memory: over the same ranges it goes from 27.8~ms to 318.3~ms, a factor of about 11.5. This agrees with the analysis above: the worst case is $\Theta(nW)$, but only reachable states are computed, so the measured time is below the bound. The family results (Table~\ref{tab:dp-family}) illustrate it: \texttt{multiple\_optima} allocates as much memory as the other families (139.8~MB) but runs in 48.5~ms instead of about 270~ms.
+
+Across sizes, the mean time rises from 0.007~ms at $n=10$ to 208~ms at $n=250$ (Table~\ref{tab:dp-by-n}). It grows faster than linearly in $n$ because in this benchmark the capacity $W$ also grows with $n$, as predicted by $\mathcal{O}(nW)$.
+
+\subsection{Exhaustive Search versus Dynamic Programming}
+Exhaustive search (DFS, BFS) is $\mathcal{O}(2^n)$ in time, while DP is $\mathcal{O}(nW)$. DP therefore wins whenever $W$ is much smaller than $2^n/n$, and it loses its advantage when $W$ is huge. In memory, DFS is the cheapest ($\mathcal{O}(n)$), BFS the most expensive ($\mathcal{O}(2^n)$), and DP sits in between with a cost that depends on $W$ instead of $n$ alone. The empirical comparison on the instances solved by all approaches is given in Table~\ref{tab:dp-vs-exh}. % XX: fill when M2 and Ayoub results exist
