@@ -20,7 +20,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
-from statistics import mean, pstdev
+from statistics import mean, median, pstdev
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
@@ -75,7 +75,8 @@ def sig(x, d=3):
         return "--"
     if x == 0:
         return "0"
-    dec = max(d - 1 - math.floor(math.log10(abs(x))), 0)
+    e = int(f"{abs(x):.{d - 1}e}".split("e")[1])    # exponent after rounding (0.997 -> 1.0)
+    dec = max(d - 1 - e, 0)
     s = f"{x:,.{dec}f}"
     if abs(x) < 10000:
         s = s.replace(",", "")
@@ -113,9 +114,11 @@ def tex(s):
     return s.replace("_", "\\_")
 
 
-def table(name, caption, label, header, rows, spec, size="\\small", place="htbp"):
-    lines = [HEADER.rstrip(), f"\\begin{{table}}[{place}]", "\\centering", size,
-             f"\\caption{{{caption}}}", f"\\label{{{label}}}",
+def table(name, caption, label, header, rows, spec, size="\\small", place="htbp", sep=None):
+    lines = [HEADER.rstrip(), f"\\begin{{table}}[{place}]", "\\centering", size]
+    if sep:
+        lines.append(f"\\setlength{{\\tabcolsep}}{{{sep}}}")
+    lines += [f"\\caption{{{caption}}}", f"\\label{{{label}}}",
              f"\\begin{{tabular}}{{{spec}}}", "\\toprule", " & ".join(header) + " \\\\", "\\midrule"]
     for r in rows:
         lines.append("\\midrule" if r == "MIDRULE" else " & ".join(map(str, r)) + " \\\\")
@@ -162,6 +165,10 @@ def counts(rs):
 def tmean(rs):
     t = [r["t"] for r in rs if r["status"] == "OK"]
     return mean(t) if t else None
+
+
+def t20_rec(S):
+    return tmean(S["dfs_recursive", 20])
 
 
 def same(a, b):
@@ -314,6 +321,24 @@ def exhaustive(exh, dp):
         ts = [r["t"] for r in S[a, 20] if r["status"] == "OK"]
         put(f"exh-{SHORT[a]}-cv-20", pct(pstdev(ts) / mean(ts) * 100))
 
+    # n = 30: the runner runs the instances in file order (the three algorithms one after the
+    # other on each instance), so the CSV order is the run order. Same work for every instance
+    # (2^31 - 1 nodes), but the machine slowed down during the run.
+    rs = S["dfs_recursive", 30]
+    first, last = mean(r["t"] for r in rs[:10]), mean(r["t"] for r in rs[-10:])
+    put("exh-rec-first10-s-30", sig(first / 1000, 2))
+    put("exh-rec-last10-s-30", sig(last / 1000, 2))
+    put("exh-rec-slowdown-30", f"{last / first:.1f}")
+    put("exh-rec-tmin-s-30", sig(min(r["t"] for r in rs) / 1000, 2))
+    put("exh-rec-tmax-s-30", sig(max(r["t"] for r in rs) / 1000, 2))
+    put("exh-rec-growth-fast", num(round(first / t20_rec(S))))
+    it = S["dfs_iterative", 30]
+    k = next(j for j, r in enumerate(it) if r["status"] != "OK")
+    put("exh-iter-ok-before-30", k)
+    put("exh-iter-ok-after-30", sum(r["status"] == "OK" for r in it[k:]))
+    put("exh-iter-tmin-s-30", sig(min(r["t"] for r in ok(it)) / 1000, 2))
+    put("exh-iter-tmax-s-30", sig(max(r["t"] for r in ok(it)) / 1000, 2))
+
     # Memory: BFS node size from the measured peak (2^n nodes), then the need at larger n.
     node = S["bfs", 20][0]["mem"] / 2**20
     if node != int(node):
@@ -321,7 +346,7 @@ def exhaustive(exh, dp):
     node = int(node)
     put("exh-bfs-node", node)
     put("exh-bfs-need-30", mem(node * 2**30))
-    put("exh-bfs-need-50", mem(node * 2**50))
+    put("exh-bfs-need-50", sci(node * 2**50))
     put("exh-bfs-nmax", int(math.floor(math.log2(MEM_BYTES / node))))
     put("exh-rec-frame", S["dfs_recursive", 20][0]["mem"] // 21)   # (n+1) frames
     put("exh-iter-frame", S["dfs_iterative", 20][0]["mem"] // 21)
@@ -408,7 +433,8 @@ def dynamic(dp):
           "$n(W+1)$, memory ratio TD/BU, and value mismatches.",
           "tab:dp-compare", ["$n$", "Both OK", "TD (ms)", "BU (ms)", "TD/BU", "BU faster",
                              "TD ns/cell", "BU ns/cell", "Mem. TD/BU", "Mism."],
-          cmp_rows, "rrrrrrrrrr")
+          cmp_rows, "rrrrrrrrrr",
+          size="\\footnotesize", sep="4pt")
 
     put("dp-both-total", num(all_both))
     put("dp-bu-faster-total", num(bu_faster_all))
@@ -471,6 +497,20 @@ def dynamic(dp):
     put("dp-bu-nspc-min", sig(min(big), 2))
     put("dp-bu-nspc-max", sig(max(big), 2))
 
+    # ... and by size of the row best[0..W] (8(W+1) bytes): up to 1 MB, and above.
+    bu_ok = [r for r in ok(dp) if r["algorithm"] == "dp_bottomup"]
+    small = [r["t"] * 1e6 / (r["n"] * (r["W"] + 1)) for r in bu_ok if 8 * (r["W"] + 1) <= 2**20]
+    large = [r["t"] * 1e6 / (r["n"] * (r["W"] + 1)) for r in bu_ok if 8 * (r["W"] + 1) > 2**20]
+    put("dp-bu-nspc-row-small", sig(mean(small), 2))
+    put("dp-bu-nspc-row-large", sig(mean(large), 2))
+    put("dp-bu-row-small-runs", len(small))
+    put("dp-bu-row-large-runs", len(large))
+    n = 4000
+    top = max(ok(S["dp_bottomup", n]), key=lambda r: r["W"])
+    put("dp-bu-ok-bigw-fam-4000", f"\\texttt{{{tex(top['family'])}}}")
+    put("dp-bu-ok-bigw-s-4000", sig(top["t"] / 1000, 2))
+    put("dp-bu-ok-bigw-nspc-4000", sig(top["t"] * 1e6 / (n * (top["W"] + 1)), 2))
+
     # Largest size solved.
     for a in DP:
         full = [n for n in sizes if counts(S[a, n])[0] == len(S[a, n])]
@@ -522,6 +562,7 @@ def dynamic(dp):
         put(f"dp-cap-{SHORT[a]}-mem-factor", f"{mh / ml:.1f}")
 
     # Families at n = 250 (appendix).
+    fam_nspc = {}
     fam = defaultdict(list)
     for r in S["dp_topdown", n]:
         fam[r["family"]].append(r)
@@ -534,11 +575,13 @@ def dynamic(dp):
                      sig(mean(r["t"] * 1e6 / (n * (r["W"] + 1)) for r in g), 2),
                      sig(mean(r["t"] * 1e6 / (n * (r["W"] + 1)) for r in bu), 2), mb(mean(r["mem"] for r in g))])
         put(f"dp-fam-td-nspc-{f}", sig(mean(r["t"] * 1e6 / (n * (r["W"] + 1)) for r in g), 2))
+        fam_nspc[f] = mean(r["t"] * 1e6 / (n * (r["W"] + 1)) for r in g)
+    put("dp-fam-td-nspc-median-others", sig(median(v for f, v in fam_nspc.items() if f != "multiple_optima"), 2))
     table("dp_family.tex",
           f"Dynamic programming by instance family at $n={n}$ (10 instances per family): mean "
           f"capacity, mean time, time per table cell, and Top-Down memory.",
           "tab:dp-family", ["Family", "mean $W$", "TD (ms)", "BU (ms)", "TD ns/cell", "BU ns/cell",
-                            "TD (MB)"], rows, "lrrrrrr")
+                            "TD (MB)"], rows, "lrrrrrr", sep="3.5pt")
     return S, I
 
 
@@ -585,7 +628,8 @@ def versus(exh, dp):
           "$n=20$, largest size with every instance \\texttt{OK} and with at least one "
           "\\texttt{OK}, and \\texttt{OK} runs that are invalid or disagree with the reference.",
           "tab:exh-vs-dp", ["Algorithm", "Time", "Space", "$n=20$ (ms)", "$n=30$ (ms)",
-                            "Mem. $n=20$", "All OK", "Any OK", "Wrong"], rows, "lllrrrrrr")
+                            "Mem. $n=20$", "All OK", "Any OK", "Wrong"], rows, "lllrrrrrr",
+          size="\\footnotesize", sep="4pt")
 
     # Work: 2^n leaves against n(W+1) table cells, mean W of the same 100 instances.
     for n in (10, 20, 30):
@@ -680,7 +724,7 @@ def greedy(gr, dp):
           "$(\\text{ratio}-\\text{rule})/\\text{ratio}$ in \\%, number of instances where the rule "
           "reaches the ratio value (optimal), and number where all three values are equal.",
           "tab:greedy-by-n", ["$n$", "Value (ms)", "Weight (ms)", "Ratio (ms)", "Gap V (\\%)",
-                              "Gap W (\\%)", "V opt.", "W opt.", "All equal"], rows, "rrrrrrrrr")
+                              "Gap W (\\%)", "V opt.", "W opt.", "All equal"], rows, "rrrrrrrrr", sep="4pt")
     big = sizes[-1]
     for a in GR:
         put(f"gr-{SHORT[a]}-t-{big}", sig(t[a, big]))

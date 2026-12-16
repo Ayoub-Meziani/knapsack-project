@@ -145,6 +145,8 @@
 \expandafter\def\csname kr@dp-bu-nspc-ok-max-4000\endcsname{2.7}
 \expandafter\def\csname kr@dp-bu-nspc-ok-mean-4000\endcsname{1.6}
 \expandafter\def\csname kr@dp-bu-nspc-ok-min-4000\endcsname{0.30}
+\expandafter\def\csname kr@dp-bu-nspc-row-large\endcsname{1.7}
+\expandafter\def\csname kr@dp-bu-nspc-row-small\endcsname{1.0}
 \expandafter\def\csname kr@dp-bu-ok-10\endcsname{100}
 \expandafter\def\csname kr@dp-bu-ok-100\endcsname{100}
 \expandafter\def\csname kr@dp-bu-ok-1000\endcsname{100}
@@ -160,9 +162,14 @@
 \expandafter\def\csname kr@dp-bu-ok-50\endcsname{100}
 \expandafter\def\csname kr@dp-bu-ok-650\endcsname{100}
 \expandafter\def\csname kr@dp-bu-ok-75\endcsname{100}
+\expandafter\def\csname kr@dp-bu-ok-bigw-fam-4000\endcsname{\texttt{inverse\_strongly\_correlated}}
+\expandafter\def\csname kr@dp-bu-ok-bigw-nspc-4000\endcsname{1.6}
+\expandafter\def\csname kr@dp-bu-ok-bigw-s-4000\endcsname{8.8}
 \expandafter\def\csname kr@dp-bu-ok-cells-max-4000\endcsname{$5.6\cdot10^{9}$}
 \expandafter\def\csname kr@dp-bu-ok-tmax-s-4000\endcsname{9.8}
 \expandafter\def\csname kr@dp-bu-refused-min\endcsname{1.00\,GB}
+\expandafter\def\csname kr@dp-bu-row-large-runs\endcsname{281}
+\expandafter\def\csname kr@dp-bu-row-small-runs\endcsname{968}
 \expandafter\def\csname kr@dp-bu-t-10\endcsname{0.0390}
 \expandafter\def\csname kr@dp-bu-t-100\endcsname{2.75}
 \expandafter\def\csname kr@dp-bu-t-1000\endcsname{441}
@@ -206,6 +213,7 @@
 \expandafter\def\csname kr@dp-fam-td-nspc-greedy_trap\endcsname{3.4}
 \expandafter\def\csname kr@dp-fam-td-nspc-inverse_strongly_correlated\endcsname{13}
 \expandafter\def\csname kr@dp-fam-td-nspc-large_capacity\endcsname{9.5}
+\expandafter\def\csname kr@dp-fam-td-nspc-median-others\endcsname{12}
 \expandafter\def\csname kr@dp-fam-td-nspc-multiple_optima\endcsname{2.4}
 \expandafter\def\csname kr@dp-fam-td-nspc-small_capacity\endcsname{18}
 \expandafter\def\csname kr@dp-fam-td-nspc-strongly_correlated\endcsname{12}
@@ -288,7 +296,7 @@
 \expandafter\def\csname kr@dp-td-nmax-any\endcsname{10\,000}
 \expandafter\def\csname kr@dp-td-nspc-10\endcsname{1.5}
 \expandafter\def\csname kr@dp-td-nspc-100\endcsname{11}
-\expandafter\def\csname kr@dp-td-nspc-1000\endcsname{10.0}
+\expandafter\def\csname kr@dp-td-nspc-1000\endcsname{10}
 \expandafter\def\csname kr@dp-td-nspc-10000\endcsname{9.1}
 \expandafter\def\csname kr@dp-td-nspc-150\endcsname{11}
 \expandafter\def\csname kr@dp-td-nspc-1600\endcsname{8.9}
@@ -362,7 +370,7 @@
 \expandafter\def\csname kr@exh-bfs-mo-30\endcsname{100}
 \expandafter\def\csname kr@exh-bfs-mo-50\endcsname{10}
 \expandafter\def\csname kr@exh-bfs-need-30\endcsname{24.0\,GB}
-\expandafter\def\csname kr@exh-bfs-need-50\endcsname{25\,165\,824\,GB}
+\expandafter\def\csname kr@exh-bfs-need-50\endcsname{$2.7\cdot10^{16}$}
 \expandafter\def\csname kr@exh-bfs-nmax\endcsname{25}
 \expandafter\def\csname kr@exh-bfs-node\endcsname{24}
 \expandafter\def\csname kr@exh-bfs-ok-10\endcsname{100}
@@ -395,6 +403,8 @@
 \expandafter\def\csname kr@exh-iter-ok-20\endcsname{100}
 \expandafter\def\csname kr@exh-iter-ok-30\endcsname{36}
 \expandafter\def\csname kr@exh-iter-ok-50\endcsname{0}
+\expandafter\def\csname kr@exh-iter-ok-after-30\endcsname{4}
+\expandafter\def\csname kr@exh-iter-ok-before-30\endcsname{32}
 \expandafter\def\csname kr@exh-iter-over-rec-10\endcsname{2.5}
 \expandafter\def\csname kr@exh-iter-over-rec-20\endcsname{3.0}
 \expandafter\def\csname kr@exh-iter-over-rec-30\endcsname{2.9}
@@ -409,6 +419,8 @@
 \expandafter\def\csname kr@exh-iter-t-common-10\endcsname{0.00953}
 \expandafter\def\csname kr@exh-iter-t-common-20\endcsname{8.70}
 \expandafter\def\csname kr@exh-iter-t-common-30\endcsname{9316}
+\expandafter\def\csname kr@exh-iter-tmax-s-30\endcsname{10}
+\expandafter\def\csname kr@exh-iter-tmin-s-30\endcsname{8.9}
 \expandafter\def\csname kr@exh-iter-to-10\endcsname{0}
 \expandafter\def\csname kr@exh-iter-to-20\endcsname{0}
 \expandafter\def\csname kr@exh-iter-to-30\endcsname{64}
@@ -416,9 +428,12 @@
 \expandafter\def\csname kr@exh-nodes-30\endcsname{$2.1\cdot10^{9}$}
 \expandafter\def\csname kr@exh-ok-runs\endcsname{736}
 \expandafter\def\csname kr@exh-rec-cv-20\endcsname{7.5}
+\expandafter\def\csname kr@exh-rec-first10-s-30\endcsname{3.2}
 \expandafter\def\csname kr@exh-rec-frame\endcsname{64}
 \expandafter\def\csname kr@exh-rec-growth-a\endcsname{761}
 \expandafter\def\csname kr@exh-rec-growth-b\endcsname{1443}
+\expandafter\def\csname kr@exh-rec-growth-fast\endcsname{1079}
+\expandafter\def\csname kr@exh-rec-last10-s-30\endcsname{5.0}
 \expandafter\def\csname kr@exh-rec-mem-10\endcsname{704\,B}
 \expandafter\def\csname kr@exh-rec-mem-20\endcsname{1.31\,KB}
 \expandafter\def\csname kr@exh-rec-mem-30\endcsname{1.94\,KB}
@@ -433,6 +448,7 @@
 \expandafter\def\csname kr@exh-rec-ok-30\endcsname{100}
 \expandafter\def\csname kr@exh-rec-ok-50\endcsname{0}
 \expandafter\def\csname kr@exh-rec-rate\endcsname{$5.1\cdot10^{8}$}
+\expandafter\def\csname kr@exh-rec-slowdown-30\endcsname{1.6}
 \expandafter\def\csname kr@exh-rec-t-10\endcsname{0.00385}
 \expandafter\def\csname kr@exh-rec-t-20\endcsname{2.93}
 \expandafter\def\csname kr@exh-rec-t-30\endcsname{4228}
@@ -441,6 +457,8 @@
 \expandafter\def\csname kr@exh-rec-t-common-20\endcsname{2.93}
 \expandafter\def\csname kr@exh-rec-t-common-30\endcsname{3234}
 \expandafter\def\csname kr@exh-rec-t50-days\endcsname{51}
+\expandafter\def\csname kr@exh-rec-tmax-s-30\endcsname{5.7}
+\expandafter\def\csname kr@exh-rec-tmin-s-30\endcsname{2.9}
 \expandafter\def\csname kr@exh-rec-to-10\endcsname{0}
 \expandafter\def\csname kr@exh-rec-to-20\endcsname{0}
 \expandafter\def\csname kr@exh-rec-to-30\endcsname{0}
