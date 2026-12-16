@@ -1,4 +1,5 @@
 \section{Top-Down Dynamic Programming (Memoization)}
+\label{sec:dp-topdown}
 
 \subsection{Principle}
 The $0/1$ Knapsack problem has two properties that make dynamic programming applicable:
@@ -26,6 +27,7 @@ Let item $i$ have weight $w_i$, value $v_i$ and dataset index $\texttt{item.inde
 
 \begin{algorithm}[H]
 \caption{Top-Down DP for $0/1$ Knapsack}
+\label{alg:dp-topdown}
 \begin{algorithmic}[1]
 \Function{TopDown}{items, $W$}
   \State allocate $memo[0..n-1][0..W]$ filled with \textsc{Unvisited} \Comment{MEMOUT if too large}
@@ -58,6 +60,3 @@ Let item $i$ have weight $w_i$, value $v_i$ and dataset index $\texttt{item.inde
 \end{algorithm}
 
 Here $memo(i,c)$ denotes the stored value, and $0$ when $i=n$ or $c=0$. During reconstruction an item is taken only if taking it is \emph{strictly} better than skipping it; on ties the item is skipped, which makes the output deterministic. Every state read during reconstruction was already visited by the recursion. For $0/1$ Knapsack the \texttt{fraction} field is left empty.
-
-\subsection{Validation}
-Top-Down was cross-checked against Bottom-Up on XX benchmark instances. The optimal values were identical on XX/XX instances and every returned solution satisfied $\sum w_i\le W$ and $\sum v_i=$ reported value. Two different optimal item sets can exist, so solutions were compared through their value and validity, not through the item lists. Timing and memory results are given in Section~\ref{sec:dp-results}.

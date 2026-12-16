@@ -1,0 +1,148 @@
+\section{Results and Discussion}
+\label{sec:results}
+
+This section answers the questions of the assignment, for each family of algorithms in turn. Each answer gives the evidence (a table or a figure) and the theoretical reason behind it. Times are in milliseconds and are means over the \texttt{OK} runs; the tables give the exact number of runs of each status. All values come from the campaign of Section~\ref{sec:setup}.
+
+% ---------------------------------------------------------------------------
+\subsection{Exhaustive Search}
+\label{sec:res-exh}
+
+Table~\ref{tab:exh-status} gives the status, the mean time and the peak memory of the three exhaustive algorithms, and Figure~\ref{fig:exh} plots the time against $n$.
+
+\input{tables/exh_status}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figures/1_exhaustive_comparison.pdf}
+  \caption{Exhaustive search: mean time of the \texttt{OK} runs against $n$ (logarithmic time axis), with the $2^n$ trend and the time limit. At $n=30$ iterative DFS finished only part of the instances and BFS ran out of memory; at $n=\R{sample-exh-big-n}$ every run failed.}
+  \label{fig:exh}
+\end{figure}
+
+\paragraph{Q1. Do the three algorithms always return the same optimal value?}
+Yes. Among the \R{exh-ok-runs} \texttt{OK} runs, none returned an invalid solution or a value different from the other algorithms run on the same instance (\R{exh-invalid} and \R{exh-disagree} cases). As an independent check, each value was compared with the value found by Bottom-Up DP on the same instance (the dynamic-programming runs use the same sample), with \R{exh-xcheck-bad} mismatches over \R{exh-xcheck} runs. The reason is that the three algorithms enumerate exactly the same $2^n$ subsets and compute weights and values with exact integer arithmetic; they return the largest value over the feasible leaves, which is unique even when the optimal subset is not. Only the order of the visit differs, and it can change the returned \emph{subset} when several subsets are optimal (Section~\ref{sec:exh-example}). This is why solutions are compared through their value and their validity, not through their items.
+
+\paragraph{Q2. Do recursive and iterative DFS have different theoretical complexities? Why might their execution times differ?}
+Their theoretical complexities are the same: both visit the same $2^{n+1}-1$ nodes in the same order with $O(1)$ work per node, so both take $\Theta(2^n)$ time and $\Theta(n)$ space (Section~\ref{sec:complexity}). Their constants differ, however. Iterative DFS is slower by a nearly constant factor: \R{exh-iter-over-rec-10} at $n=10$, \R{exh-iter-over-rec-20} at $n=20$ and \R{exh-iter-over-rec-30} at $n=30$ (computed on the \R{exh-iter-rec-common-30} instances that both solved). A factor that does not grow with $n$ is the signature of a difference in the work per node, not in the number of nodes. The most likely reason is memory traffic: the iterative version writes two 32-byte frames into its vector and reads one back for every node, whereas the recursive version passes its four values (depth, weight, value, mask) as arguments, which the compiler can keep in processor registers at \texttt{-O2}. We did not profile the code, so this explanation is a hypothesis consistent with the constant ratio. The direction of such a difference cannot be predicted from the complexity; it has to be measured.
+
+At $n=30$ this constant factor matters: iterative DFS needs almost the whole time limit per instance (its \texttt{OK} runs took between \R{exh-iter-tmin-s-30} and \R{exh-iter-tmax-s-30}~s). The first \R{exh-iter-ok-before-30} runs finished; after the machine slowed down (see Q4), all the following runs but \R{exh-iter-ok-after-30} exceeded \R{time-limit}~s. These \texttt{TIMEOUT}s come from the limit and the slowdown, not from harder instances: the tree has the same size for every instance.
+
+\paragraph{Q3. What are the differences between DFS and BFS in terms of memory consumption?}
+DFS keeps only the current path: \R{exh-rec-mem-20} for recursive DFS at $n=20$ ($n+1$ frames of \R{exh-rec-frame}~bytes, an estimate of the call stack) and \R{exh-iter-mem-20} for iterative DFS ($n+1$ frames of \R{exh-iter-frame}~bytes), that is, $\Theta(n)$. BFS stores a whole level of the tree, $2^n$ nodes of \R{exh-bfs-node}~bytes: \R{exh-bfs-mem-20} at $n=20$, $\Theta(2^n)$ (Table~\ref{tab:exh-status}). From $n=10$ to $n=20$ the memory of BFS is multiplied by $2^{10}$, while that of DFS less than doubles. At $n=30$, BFS would need \R{exh-bfs-need-30}, far above the budget: it returned \texttt{MEMOUT} on all \R{exh-bfs-mo-30} instances, before allocating anything. Within the budget of \R{mem-mb}~MB, the largest size BFS can handle is $n=\R{exh-bfs-nmax}$. For DFS, memory is never the limit; time is. Writing and reading back $2^n$ nodes also makes BFS slower than recursive DFS (\R{vs-bfs-t-20} against \R{vs-rec-t-20}~ms at $n=20$): at that size its array no longer fits in the processor caches.
+
+\paragraph{Q4. How does the number of items affect the execution time?}
+Each additional item doubles the number of leaves, so the time grows as $2^n$: ten more items multiply it by $2^{10}=1024$, which appears as a straight line on the logarithmic axis of Figure~\ref{fig:exh}. The measured factors from $n=10$ to $n=20$ are \R{exh-rec-growth-a} (recursive DFS), \R{exh-iter-growth-a} (iterative DFS) and \R{exh-bfs-growth-a} (BFS), and \R{exh-rec-growth-b} from $n=20$ to $n=30$ for recursive DFS. The deviations from 1024 have identified causes:
+\begin{itemize}
+  \item At $n=10$ a run lasts a few microseconds (\R{exh-rec-t-10}~ms for recursive DFS), so fixed costs (call, allocation, clock) weigh more, and the factor from $10$ to $20$ is below 1024 for DFS.
+  \item For BFS the factor is above 1024 because the node array grows from kilobytes, which fit in the caches, to megabytes, which do not: each node becomes more expensive.
+  \item From $n=20$ to $n=30$ the factor is above 1024 because the machine slowed down during the $n=30$ runs. Every instance has the same $2^{31}-1$ nodes, yet in the order of the runs the first ten took \R{exh-rec-first10-s-30}~s each and the last ten \R{exh-rec-last10-s-30}~s, \R{exh-rec-slowdown-30} times more. The most likely cause is that the laptop processor lowered its clock frequency after minutes of full load, once its power or thermal budget was used up; the campaign did not record the frequency. With the first ten runs only, the factor is \R{exh-rec-growth-fast}, close to 1024.
+\end{itemize}
+At a fixed $n$, the time hardly depends on the instance: at $n=20$ the standard deviation over the 100 instances is \R{exh-rec-cv-20}\,\% of the mean for recursive DFS, \R{exh-iter-cv-20}\,\% for iterative DFS and \R{exh-bfs-cv-20}\,\% for BFS. Without pruning, the capacity and the values do not change the work.
+
+\paragraph{Q5. At what problem size do exhaustive search approaches become impractical?}
+In the benchmark, the last size solved is $n=30$, and at $n=\R{sample-exh-big-n}$ every run failed: \texttt{TIMEOUT} for both DFS variants and \texttt{MEMOUT} for BFS (Table~\ref{tab:exh-status}). The measured speed gives the limit for other sizes. Recursive DFS processed \R{exh-rec-rate} nodes per second at $n=30$ and iterative DFS \R{exh-iter-rate} at $n=20$; with $2^{n+1}-1$ nodes, the \R{time-limit}~s limit allows at most $n=\R{exh-rec-nmax}$ and $n=\R{exh-iter-nmax}$ respectively. BFS is limited by memory to $n=\R{exh-bfs-nmax}$. At $n=\R{sample-exh-big-n}$, recursive DFS would need about \R{exh-rec-t50-days} days, and BFS \R{exh-bfs-need-50}~bytes. Because each item doubles the work, a computer a thousand times faster would add only about ten items ($2^{10}\approx 1000$). On this machine, exhaustive search becomes impractical above $n\approx 30$ for DFS (time) and $n\approx 25$ for BFS (memory): every size of the benchmark above $n=30$ is out of its reach.
+
+% ---------------------------------------------------------------------------
+\subsection{Dynamic Programming}
+\label{sec:res-dp}
+
+Table~\ref{tab:dp-status} gives the status, time and memory of the two dynamic-programming algorithms for every size, Table~\ref{tab:dp-compare} compares them on the instances that both solved, and Figure~\ref{fig:dp} plots their times.
+
+\input{tables/dp_status}
+\input{tables/dp_compare}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figures/2_dp_comparison.pdf}
+  \caption{Top-Down and Bottom-Up DP: mean time on the instances solved by both (log--log axes). Points are joined while both solved at least half of the instances; beyond, hollow points are means over the smaller subset that both solved. The failures of each size are listed below the axes.}
+  \label{fig:dp}
+\end{figure}
+
+\paragraph{Q1. Do both implementations always return the same optimal value?}
+Yes. On the \R{dp-both-total} instances solved by both, the two values never differ (\R{dp-mismatch} mismatches), and none of the \R{dp-ok-runs} \texttt{OK} runs returned an invalid solution or a value different from the reference (\R{dp-invalid} and \R{dp-disagree} cases). Both compute the optimum of the same problem: top-down evaluates $F(0,W)$ over suffixes, bottom-up $K[n][W]$ over prefixes, and both equal $z^*_{01}$. The returned \emph{items} can differ when several subsets are optimal: both versions skip an item on a tie, but top-down decides the items from the first to the last and bottom-up from the last to the first, so they break ties in opposite directions.
+
+\paragraph{Q2. What are the advantages and limitations of memoization and tabulation?}
+\emph{Memoization} follows the recurrence directly and computes only the states reachable from $(0,W)$. This can save much time: in the family \texttt{multiple\_optima}, where all items are identical, only the capacities $W-k\,w$ are reachable, and Top-Down costs \R{dp-fam-td-nspc-multiple_optima}~ns per table cell at $n=\R{dp-cap-n}$, against a median of \R{dp-fam-td-nspc-median-others}~ns over the other families (Table~\ref{tab:dp-family}, Appendix~\ref{app:tables}). Its limitations are a function call per state, a recursion as deep as $n$ (the program is linked with a 256~MB stack), scattered memory accesses, and, in our implementation, a full table of 8-byte values: Top-Down uses \R{dp-memratio-250} times more memory than Bottom-Up at $n=250$ and \R{dp-memratio-10000} times more at $n=10\,000$ (Table~\ref{tab:dp-compare}), and it runs out of memory from $n=\R{dp-td-first-fail}$. \emph{Tabulation} uses two simple loops with sequential memory accesses and no recursion, and our version stores one row of values and one bit per state. Its limitations are that it computes every cell, reachable or not, and that rebuilding the solution requires the whole $n(W+1)$-bit decision table.
+
+\paragraph{Q3. Is one implementation consistently faster than the other?}
+Almost: Bottom-Up was faster on \R{dp-bu-faster-total} of the \R{dp-both-total} instances solved by both (\R{dp-bu-faster-pct}\,\%). The exception is $n=10$, where it was faster on only \R{dp-bu-faster-10} instances out of 100: these runs last microseconds, and fixed costs, such as Bottom-Up's allocation of one bit vector per item, dominate. From $n=20$ on, Bottom-Up wins on almost every instance and its advantage grows, from \R{dp-speedup-20} times at $n=20$ to \R{dp-speedup-100} at $n=100$ and \R{dp-speedup-400} at $n=400$ (Table~\ref{tab:dp-compare}). The reason is the cost of a cell: about \R{dp-td-nspc-250}~ns for Top-Down at $n=250$ (a recursive call, a test of the sentinel and a scattered access in a large table) against \R{dp-bu-nspc-250}~ns for Bottom-Up (one comparison in a loop over consecutive cells). Skipping unreachable states does not compensate this factor, except in special families such as \texttt{multiple\_optima}. From $n=1000$ on, Top-Down solves only the instances with small capacities, so the comparison is made on a smaller and easier subset (hollow points in Figure~\ref{fig:dp}).
+
+\input{tables/dp_capacity}
+
+\paragraph{Q4. How does the knapsack capacity affect execution time and memory usage?}
+Both algorithms are $\Theta(nW)$ in time and space, so at a fixed $n$ both should grow linearly with $W$. Table~\ref{tab:dp-capacity} divides the instances of size $n=\R{dp-cap-n}$ into five groups of increasing capacity. From the first to the last group, $W$ is multiplied by \R{dp-cap-w-factor} and the memory by exactly the same factor for both algorithms (\R{dp-cap-td-mem-factor} and \R{dp-cap-bu-mem-factor}), because it is a fixed function of $W+1$. More generally, the recorded memory equals the formulas of Table~\ref{tab:theory} on every \texttt{OK} run (\R{dp-td-formula-bad} and \R{dp-bu-formula-bad} deviations), and every \texttt{MEMOUT} (\R{dp-td-mo-total} for Top-Down, \R{dp-bu-mo-total} for Bottom-Up) is an instance whose formula exceeds the budget: the largest table accepted for Top-Down was \R{dp-td-accepted-max}, the smallest refused \R{dp-td-refused-min}.
+
+Time follows $W$ less exactly. Bottom-Up time is multiplied by \R{dp-cap-bu-t-factor}, a little more than $W$: it computes every cell, and the cells of larger rows cost more (see below). Top-Down time is multiplied by only \R{dp-cap-td-t-factor}, because it computes only reachable states, and the share of reachable states falls when $W$ grows. After deciding the first $i$ items, the remaining capacity lies between $W-(w_1+\dots+w_i)$ and $W$: when $W$ is small, a few items suffice to cover the whole range $[0,W]$ and almost every state is reached, but when $W$ is large, the first levels reach only capacities close to $W$. Accordingly, Top-Down costs \R{dp-fam-td-nspc-small_capacity}~ns per cell on \texttt{small\_capacity} instances against \R{dp-fam-td-nspc-large_capacity}~ns on \texttt{large\_capacity} instances (Table~\ref{tab:dp-family}). Over all sizes, the cost of a Bottom-Up cell grows from \R{dp-bu-nspc-row-small}~ns on average when the row \texttt{best[0..W]} takes at most 1~MB to \R{dp-bu-nspc-row-large}~ns when it is larger (\R{dp-bu-row-large-runs} runs): large rows no longer fit in the processor caches, and these long runs are also exposed to the slowdown seen in Section~\ref{sec:res-exh}; this campaign cannot separate the two effects.
+
+\paragraph{Q5. Why can dynamic programming solve larger instances than exhaustive search?}
+Exhaustive search examines $2^n$ subsets, but many of them lead to the same subproblem: the same item index with the same remaining capacity $(i,c)$. Dynamic programming solves each subproblem once, so its work is bounded by the $n(W+1)$ states instead of the $2^n$ leaves. In this benchmark $W$ grows roughly in proportion to $n$, so $nW$ grows polynomially while $2^n$ explodes: at $n=30$, the mean table has \R{vs-cells-30} cells against \R{vs-leaves-30} leaves, \R{vs-work-ratio-30} times fewer. As a result, Bottom-Up solved every instance up to $n=\R{dp-bu-nmax-all}$ and Top-Down up to $n=\R{dp-td-nmax-all}$ (Table~\ref{tab:dp-status}), against $n=30$ for exhaustive search, and both solved some instances at $n=\R{dp-bu-nmax-any}$.
+
+\paragraph{Q6. Does dynamic programming remain efficient when the capacity becomes very large?}
+No. Its cost is proportional to $W$, which is exponential in the size of its binary encoding (Section~\ref{sec:complexity}): doubling $W$ adds one bit to the input but doubles the work and the memory. With \R{mem-mb}~MB, the Top-Down table cannot exceed \R{dp-td-cell-limit} cells, and Top-Down fails from $n=\R{dp-td-first-fail}$ on (\R{dp-td-mo-650} \texttt{MEMOUT} at $n=650$, \R{dp-td-ok-1000} \texttt{OK} out of 100 at $n=1000$). The largest capacity of the sample at $n=4000$ ($W={}$\R{dp-wmax-4000}) would need \R{dp-td-need-4000} for Top-Down and \R{dp-bu-need-4000} for Bottom-Up; at $n=10\,000$ ($W={}$\R{dp-wmax-10000}) it would need \R{dp-td-need-10000} and \R{dp-bu-need-10000}. Bottom-Up, with 64 times less memory per state, fails later, but time becomes a limit as well: at $n=4000$ it gave \R{dp-bu-ok-4000} \texttt{OK}, \R{dp-bu-to-4000} \texttt{TIMEOUT} and \R{dp-bu-mo-4000} \texttt{MEMOUT}, and at $n=10\,000$ \R{dp-bu-ok-10000}, \R{dp-bu-to-10000} and \R{dp-bu-mo-10000}. The timed-out instances at $n=4000$ have between \R{dp-bu-to-cells-min-4000} and \R{dp-bu-to-cells-max-4000} cells; the solved instance with the largest table (\R{dp-bu-ok-cells-max-4000} cells, family \R{dp-bu-ok-bigw-fam-4000}) already took \R{dp-bu-ok-bigw-s-4000}~s, and the cost per cell at this size varies between \R{dp-bu-nspc-ok-min-4000} and \R{dp-bu-nspc-ok-max-4000}~ns with the family. At $n=10\,000$ only instances with small capacities fit: Bottom-Up solved instances of the families \R{dp-bu-fams-10000}, and Top-Down only instances of \R{dp-td-fams-10000}, whose capacities average \R{dp-w-trap-10000} at this size against \R{dp-w-others-10000} for the other families. For very large capacities other methods are needed: dynamic programming over values instead of weights, branch and bound with the fractional bound~\eqref{eq:bound}~\cite{martello1990}, meet-in-the-middle in $O(2^{n/2})$~\cite{horowitz1974}, a fully polynomial approximation scheme~\cite{ibarra1975}, or the core algorithms of the literature~\cite{pisinger2005,kellerer2004}.
+
+% ---------------------------------------------------------------------------
+\subsection{Exhaustive Search versus Dynamic Programming}
+\label{sec:res-vs}
+
+Table~\ref{tab:exh-vs-dp} puts the five 0/1 algorithms side by side, and Figure~\ref{fig:vs} compares their times on the same 100 instances at $n=10$, $20$ and $30$.
+
+\input{tables/exh_vs_dp}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figures/3_exhaustive_vs_dp.pdf}
+  \caption{Exhaustive search against dynamic programming on the same 100 instances at $n=10$, $20$ and $30$ (logarithmic time axis). An algorithm is drawn at a size only if it solved all 100 instances.}
+  \label{fig:vs}
+\end{figure}
+
+\paragraph{Theoretical complexity.} Exhaustive search costs $\Theta(2^n)$ time whatever the capacity, with $\Theta(n)$ space for DFS and $\Theta(2^n)$ for BFS. Dynamic programming costs $\Theta(nW)$ time and space: it depends on the capacity, and not only on the number of items (Table~\ref{tab:theory}). The better choice therefore depends on whether $2^n$ or $n(W+1)$ is smaller.
+
+\paragraph{Empirical execution time.} The measurements follow this comparison (Figure~\ref{fig:vs}). At $n=10$ there are $2^{10}=\R{vs-leaves-10}$ leaves but \R{vs-cells-10} table cells on average (ratio \R{vs-work-ratio-10}), and Bottom-Up (\R{vs-bu-t-10}~ms) is \R{vs-dp-over-rec-10} times slower than recursive DFS (\R{vs-rec-t-10}~ms). At $n=20$ the leaves outnumber the cells \R{vs-work-ratio-20} times and Bottom-Up is already faster (\R{vs-bu-t-20} against \R{vs-rec-t-20}~ms). At $n=30$ the ratio is \R{vs-work-ratio-30}, and Bottom-Up is \R{vs-speedup-30} times faster than recursive DFS.
+
+\paragraph{Memory consumption.} At $n=20$, DFS needs only \R{vs-iter-mem-20} (iterative) and \R{vs-rec-mem-20} (recursive), Bottom-Up \R{vs-bu-mem-20}, Top-Down \R{vs-td-mem-20} and BFS \R{vs-bfs-mem-20}. DFS is the most economical, BFS the most expensive, and dynamic programming lies in between with a cost that depends on $W$; the decision bits make Bottom-Up the most economical DP.
+
+\paragraph{Maximum instance size.} Every instance was solved up to $n=30$ by recursive DFS, $n=20$ by iterative DFS and BFS, $n=\R{vs-td-nmax-all}$ by Top-Down and $n=\R{vs-bu-nmax-all}$ by Bottom-Up; both DPs still solved some instances at $n=\R{vs-bu-nmax-any}$ (Table~\ref{tab:exh-vs-dp}).
+
+\paragraph{Correctness.} No \texttt{OK} run of any of the five algorithms returned an invalid solution or a value different from the reference (last column of Table~\ref{tab:exh-vs-dp}), and the exhaustive values match Bottom-Up on all \R{exh-xcheck} cross-checked runs. Both approaches are exact; they differ only in cost. Exhaustive search is useful only for very small $n$, or as a simple reference to validate other algorithms; dynamic programming is the method of choice as long as $n(W+1)$ fits in memory.
+
+% ---------------------------------------------------------------------------
+\subsection{Greedy Algorithms for the Fractional Knapsack}
+\label{sec:res-greedy}
+
+The three greedy rules were run on all \R{data-total-inst} instances, \R{reps-gr-10} times each. Figure~\ref{fig:greedy-time} plots their times, Figure~\ref{fig:greedy-gap} and Table~\ref{tab:greedy-family} the loss of the value and weight rules with respect to the ratio rule; the results per size are in Table~\ref{tab:greedy-by-n} (Appendix~\ref{app:tables}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[page=1,width=0.72\textwidth]{figures/4_greedy_comparison.pdf}
+  \caption{Greedy rules: mean time against $n$ (log--log axes), with an $n\log_2 n$ guide line.}
+  \label{fig:greedy-time}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[page=2,width=0.92\textwidth]{figures/4_greedy_comparison.pdf}
+  \caption{Gap $(\text{ratio}-\text{rule})/\text{ratio}$ of the value and weight rules: (a) mean gap per size over all families; (b) mean gap per family at $n=1000$.}
+  \label{fig:greedy-gap}
+\end{figure}
+
+\input{tables/greedy_family}
+
+\paragraph{Q1. Do the three strategies always produce the same solution?}
+No. The three rules returned the same value on \R{gr-same-value} of the \R{gr-total} instances (\R{gr-same-value-pct}\,\%) and exactly the same items and fractions on only \R{gr-same-solution} (\R{gr-same-solution-pct}\,\%). Different sorting orders lead to different items. The solutions coincide when the orders coincide: in \texttt{multiple\_optima} all items are identical, so every rule keeps the index order. The values can coincide even when the items differ: in \texttt{subset\_sum} every item has ratio 1, so any way of filling the knapsack has value $W$.
+
+\paragraph{Q2. Which strategy produces the highest total value?}
+The ratio rule: its value was the highest, or tied for the highest, on all \R{gr-ratio-best} instances (\R{gr-ratio-viol} exceptions). On average the value rule loses \R{gr-val-gap}\,\% with respect to it and the weight rule \R{gr-wgt-gap}\,\%, with worst cases of \R{gr-val-gap-max}\,\% and \R{gr-wgt-gap-max}\,\%. The measurements also confirm the bound~\eqref{eq:bound}: on the \R{gr-bound-n} instances solved by Bottom-Up DP, the fractional optimum was never below the 0/1 optimum (\R{gr-bound-viol} exceptions) and exceeded it by \R{gr-bound-excess}\,\% on average. The gap is small because the greedy solution has at most one cut item: dropping it gives a 0/1 solution, so the two optima differ by less than the value of one item.
+
+\paragraph{Q3. Does selecting the highest-value items first guarantee an optimal solution?}
+No. The counterexample of Section~\ref{sec:greedy-proof} shows why: the rule ignores weights and can fill the knapsack with one heavy item of moderate value. It was optimal on \R{gr-val-opt} instances (\R{gr-val-opt-pct}\,\%). Table~\ref{tab:greedy-family} shows that this depends on the family. The rule is optimal on \texttt{inverse\_strongly\_correlated} instances, where the most valuable items are also those with the best ratio, and on \texttt{subset\_sum} and \texttt{multiple\_optima}, where all ratios are equal. It is worst on \texttt{small\_capacity} (\R{gr-val-gap-fam-small_capacity}\,\%), where a few heavy items exhaust the small capacity, and on \texttt{strongly\_correlated} (\R{gr-val-gap-fam-strongly_correlated}\,\%), where the most valuable items are the heaviest and have the lowest ratio $1+c/w_i$.
+
+\paragraph{Q4. Does selecting the lightest items first guarantee an optimal solution?}
+No. In the counterexample of Section~\ref{sec:greedy-proof}, a light item of low value takes the place of a fraction of a much better item. The rule was optimal on \R{gr-wgt-opt} instances (\R{gr-wgt-opt-pct}\,\%): on all \texttt{strongly\_correlated} instances, where the lightest items have the best ratio, and on \texttt{subset\_sum} and \texttt{multiple\_optima}. It is worst on \texttt{almost\_equal\_weights} (\R{gr-wgt-gap-fam-almost_equal_weights}\,\%), where the weights are nearly equal and their order says nothing about the values, and on \texttt{inverse\_strongly\_correlated} (\R{gr-wgt-gap-fam-inverse_strongly_correlated}\,\%), where the lightest items have the lowest ratio.
+
+\paragraph{Q5. Why does the value-to-weight ratio guarantee an optimal solution?}
+The ratio $v_i/w_i$ is the value earned per unit of capacity. Because items can be cut, the capacity is a continuous resource, and each unit should go to the item that pays the most per unit. The exchange argument of Section~\ref{sec:greedy-proof} makes this precise: moving weight from a lower-ratio item to a higher-ratio item never decreases the value, so any optimal solution can be transformed into the greedy one without loss. The argument relies on divisibility. In the 0/1 problem an item cannot be cut, so a high-ratio item may leave capacity that no remaining item can use, and the ratio rule is no longer optimal. The measurements agree with the proof: the ratio rule was never beaten (Q2).
+
+\paragraph{Q6. Do the three strategies have the same theoretical time complexity?}
+Yes. Each sorts the $n$ items, in $O(n\log n)$, then scans them once, in $O(n)$; only the comparison differs (Section~\ref{sec:complexity}). Their space is $\Theta(n)$, and the recorded memory was exactly $4n$ bytes on every run (\R{gr-peak-bad} exceptions). In Figure~\ref{fig:greedy-time} the three curves are parallel. Between $n=1000$ and $n=\R{gr-n-big}$, their slopes on log--log axes are \R{gr-val-slope}, \R{gr-wgt-slope} and \R{gr-rat-slope}, close to the slope \R{gr-nlogn-slope} of $n\log n$; the small excess is consistent with memory effects, since larger arrays fit less well in the caches.
+
+\paragraph{Q7. Is there a significant difference in their empirical execution times?}
+The difference is small but systematic. At $n=\R{gr-n-big}$ the mean times are \R{gr-val-t-10000}~ms (value), \R{gr-wgt-t-10000}~ms (weight) and \R{gr-rat-t-10000}~ms (ratio): the ratio rule is \R{gr-rat-over-val}\,\% slower than the value rule and \R{gr-rat-over-wgt}\,\% slower than the weight rule, and it was slower than the value rule on \R{gr-rat-slower-val} of the \R{gr-n-big-count} instances of this size. The reason is its comparison, which computes two 128-bit products ($v_a w_b$ and $v_b w_a$) instead of comparing two integers. In practice the difference does not matter: the three rules take about \R{gr-t-max}~ms at $n=\R{gr-n-big}$, while Bottom-Up DP needed \R{dp-bu-t-10000}~ms on average for the 0/1 instances of this size that it could solve.

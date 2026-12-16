@@ -1,1 +1,25 @@
 \section{Problem Definition}
+\label{sec:problem}
+
+\paragraph{Instance.} An instance consists of $n$ items numbered $1,\dots,n$ and a capacity $W$. Item $i$ has a weight $w_i$ and a value (profit) $v_i$. In the benchmark all these numbers are positive integers. A decision variable $x_i$ states how much of item $i$ is put in the knapsack.
+
+\paragraph{0/1 knapsack.} Each item is taken whole or not at all:
+\begin{align}
+  z^*_{01} \;=\; \max\; & \sum_{i=1}^{n} v_i x_i \label{eq:obj}\\
+  \text{subject to}\;\; & \sum_{i=1}^{n} w_i x_i \le W, \label{eq:cap}\\
+                         & x_i \in \{0,1\}, \qquad i=1,\dots,n. \label{eq:bin}
+\end{align}
+A vector $x$ that satisfies~\eqref{eq:cap} and~\eqref{eq:bin} is a \emph{feasible} solution. Equivalently, a solution is a subset $S\subseteq\{1,\dots,n\}$ with $\sum_{i\in S}w_i\le W$, and there are $2^n$ subsets to consider.
+
+\paragraph{Fractional knapsack.} Items may be cut: constraint~\eqref{eq:bin} is replaced by $0\le x_i\le 1$, and the optimal value is written $z^*_{\mathrm{frac}}$. This is a linear program. Every 0/1 solution is also a fractional solution, so
+\begin{equation}
+  z^*_{\mathrm{frac}} \;\ge\; z^*_{01}:
+  \label{eq:bound}
+\end{equation}
+the fractional problem is the linear relaxation of the 0/1 problem, and its optimum is an upper bound on the 0/1 optimum, the bound used by branch-and-bound methods~\cite{martello1990}.
+
+\paragraph{Example.} Let $W=5$ and $(w_i,v_i)=(3,5),(3,4),(2,2)$. The best 0/1 solution takes items 1 and 3 (weight 5, value 7). The best fractional solution takes item 1 and two thirds of item 2 (weight 5, value $5+\tfrac{2}{3}\cdot 4\approx 7.67$), which is larger, as~\eqref{eq:bound} predicts.
+
+\paragraph{Computational complexity.} The decision version of the 0/1 problem (``is there a feasible solution of value at least $K$?'') is NP-complete~\cite{karp1972,garey1979}. Exhaustive search solves it by examining the $2^n$ subsets. Dynamic programming solves it in $O(nW)$ time, which is polynomial in the \emph{value} of $W$ but exponential in the number of bits needed to write $W$: it is a \emph{pseudo-polynomial} algorithm (Section~\ref{sec:complexity}). The fractional problem is solved in $O(n\log n)$ time by sorting the items by value-to-weight ratio~\cite{dantzig1957} (Section~\ref{sec:greedy}).
+
+\paragraph{Output and validity.} Every algorithm returns a value and the list of the chosen items (their dataset indices); the greedy algorithms also return the fraction $x_i$ of each chosen item. A returned solution is \emph{valid} when its total weight is at most $W$ and the values of the chosen items (multiplied by their fractions) add up to the returned value. The benchmark program checks this for every run (Section~\ref{sec:setup}).
