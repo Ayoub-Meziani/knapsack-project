@@ -1,16 +1,15 @@
 
 """
 Owner: Member 4.
-Builds graphs and summary tables from results/*.csv.
+Builds the four required graph groups from results/*.csv.
 
-Generated graphs:
+Generated PDF files:
 1. Exhaustive Search comparison.
 2. Dynamic Programming comparison.
 3. Exhaustive Search vs Dynamic Programming.
-4. Greedy execution time comparison.
-5. Greedy solution quality comparison.
+4. Greedy comparison (two pages: time and solution quality).
 
-TIMEOUT, MEMOUT and TODO results are never treated as execution times.
+TIMEOUT, MEMOUT and TODO are never plotted as execution times.
 """
 
 import csv
@@ -18,6 +17,7 @@ from pathlib import Path
 from collections import defaultdict
 
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
 
 
 # --------------------------------------------------
@@ -29,7 +29,6 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = ROOT / "results"
 FIGURES_DIR = ROOT / "report" / "figures"
 
-RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -54,25 +53,31 @@ GREEDY = [
     "greedy_ratio",
 ]
 
+EXPECTED_FILES = [
+    "final_exhaustive.csv",
+    "final_dp.csv",
+    "final_greedy.csv",
+]
+
 
 # --------------------------------------------------
 # 3. Read CSV files
 # --------------------------------------------------
 
 def load_results():
-    """Load experimental results from all CSV files."""
+    """Load the three final experimental CSV files."""
 
     rows = []
 
-    csv_files = sorted(RESULTS_DIR.glob("*.csv"))
+    for filename in EXPECTED_FILES:
 
-    for file in csv_files:
+        file = RESULTS_DIR / filename
 
-        # Do not read our generated summary as raw results.
-        if file.name == "summary.csv":
+        if not file.exists():
+            print(f"WARNING: Missing file: {filename}")
             continue
 
-        print(f"Reading {file.name}...")
+        print(f"Reading {filename}...")
 
         with file.open(
             "r",
@@ -82,7 +87,7 @@ def load_results():
 
             reader = csv.DictReader(f)
 
-            required_columns = {
+            required = {
                 "algorithm",
                 "n",
                 "value",
@@ -91,10 +96,10 @@ def load_results():
                 "valid",
             }
 
-            if not required_columns.issubset(
+            if not required.issubset(
                 set(reader.fieldnames or [])
             ):
-                print(f"Skipping invalid CSV: {file.name}")
+                print(f"ERROR: Invalid CSV columns in {filename}")
                 continue
 
             for row in reader:
@@ -114,8 +119,12 @@ def load_results():
                         else None
                     )
 
+                    row["status"] = row["status"].strip().upper()
+                    row["valid"] = row["valid"].strip().lower()
+                    row["algorithm"] = row["algorithm"].strip()
+
                 except (ValueError, AttributeError, TypeError):
-                    print(f"Skipping malformed row in {file.name}")
+                    print(f"Skipping malformed row in {filename}")
                     continue
 
                 rows.append(row)
@@ -130,17 +139,12 @@ def load_results():
 # --------------------------------------------------
 
 def aggregate_results(rows):
-    """Calculate average time and solution value."""
+    """Calculate average time and solution value per algorithm and size."""
 
     groups = defaultdict(list)
 
     for row in rows:
-
-        key = (
-            row["algorithm"],
-            row["n"]
-        )
-
+        key = (row["algorithm"], row["n"])
         groups[key].append(row)
 
     summary = {}
@@ -152,8 +156,7 @@ def aggregate_results(rows):
             if row["status"] == "OK"
         ]
 
-        # Only successful, positive times are used.
-        # Positive values are required for logarithmic plots.
+        # Only successful, positive execution times.
         times = [
             row["time_ms"]
             for row in successful
@@ -161,7 +164,7 @@ def aggregate_results(rows):
             and row["time_ms"] > 0
         ]
 
-        # Only valid solutions are used for quality comparison.
+        # Only valid successful solutions.
         values = [
             row["value"]
             for row in successful
@@ -215,7 +218,7 @@ def aggregate_results(rows):
 # --------------------------------------------------
 
 def save_summary(summary):
-    """Save aggregated data into results/summary.csv."""
+    """Save aggregated results in results/summary.csv."""
 
     output = RESULTS_DIR / "summary.csv"
 
@@ -259,93 +262,11 @@ def save_summary(summary):
 
 
 # --------------------------------------------------
-# 6. General execution-time graph
+# 6. General execution-time plotting function
 # --------------------------------------------------
 
-def plot_time(summary, algorithms, title, filename):
-    """Plot average execution time against number of items."""
-
-    plt.figure(figsize=(9, 6))
-
-    plotted = False
-
-    for algorithm in algorithms:
-
-        points = []
-
-        for (name, n), data in summary.items():
-
-            if name != algorithm:
-                continue
-
-            time = data["mean_time"]
-
-            if time is not None and time > 0:
-                points.append((n, time))
-
-        points.sort()
-
-        if points:
-
-            x_values = [point[0] for point in points]
-            y_values = [point[1] for point in points]
-
-            plt.plot(
-                x_values,
-                y_values,
-                marker="o",
-                label=algorithm
-            )
-
-            plotted = True
-
-    if not plotted:
-
-        plt.close()
-        print(f"No timing data available for {filename}")
-        return
-
-    plt.xlabel("Number of items (n)")
-    plt.ylabel("Average execution time (ms)")
-
-    plt.title(title)
-
-    plt.yscale("log")
-
-    plt.grid(
-        True,
-        which="both",
-        linestyle="--",
-        alpha=0.4
-    )
-
-    plt.legend()
-    plt.tight_layout()
-
-    output = FIGURES_DIR / filename
-
-    plt.savefig(output, format="pdf")
-    plt.close()
-
-    print(f"Graph saved: {output}")
-
-
-# --------------------------------------------------
-# 7. Exhaustive Search vs Dynamic Programming
-# --------------------------------------------------
-
-def plot_exhaustive_vs_dp(summary):
-    """
-    Compare successful execution times of exhaustive
-    search and dynamic programming.
-
-    Each algorithm is plotted only for sizes where
-    it has successful experimental results.
-    """
-
-    algorithms = EXHAUSTIVE + DYNAMIC_PROGRAMMING
-
-    plt.figure(figsize=(9, 6))
+def plot_time(ax, summary, algorithms, title):
+    """Draw average execution time against number of items."""
 
     plotted = False
 
@@ -363,10 +284,10 @@ def plot_exhaustive_vs_dp(summary):
 
         if points:
 
-            x_values = [point[0] for point in points]
-            y_values = [point[1] for point in points]
+            x_values = [p[0] for p in points]
+            y_values = [p[1] for p in points]
 
-            plt.plot(
+            ax.plot(
                 x_values,
                 y_values,
                 marker="o",
@@ -375,45 +296,146 @@ def plot_exhaustive_vs_dp(summary):
 
             plotted = True
 
-    if not plotted:
+    ax.set_xlabel("Number of items (n)")
+    ax.set_ylabel("Average execution time (ms)")
+    ax.set_title(title)
 
-        plt.close()
-        print("No data for Exhaustive vs DP comparison.")
-        return
+    ax.set_yscale("log")
 
-    plt.xlabel("Number of items (n)")
-    plt.ylabel("Average execution time (ms)")
-
-    plt.title("Exhaustive Search vs Dynamic Programming")
-
-    plt.yscale("log")
-
-    plt.grid(
+    ax.grid(
         True,
         which="both",
         linestyle="--",
         alpha=0.4
     )
 
-    plt.legend()
-    plt.tight_layout()
+    if plotted:
+        ax.legend()
 
-    output = FIGURES_DIR / "exhaustive_vs_dp.pdf"
+    return plotted
 
-    plt.savefig(output, format="pdf")
-    plt.close()
 
-    print(f"Graph saved: {output}")
+def save_time_graph(summary, algorithms, title, filename):
+    """Create and save one execution-time PDF graph."""
+
+    fig, ax = plt.subplots(figsize=(9, 6))
+
+    plotted = plot_time(
+        ax,
+        summary,
+        algorithms,
+        title
+    )
+
+    if not plotted:
+        plt.close(fig)
+        print(f"No data available for {filename}")
+        return
+
+    fig.tight_layout()
+
+    output = FIGURES_DIR / filename
+
+    fig.savefig(output, format="pdf")
+    plt.close(fig)
+
+    print(f"Created: {output.name}")
 
 
 # --------------------------------------------------
-# 8. Greedy solution quality
+# 7. Exhaustive Search vs Dynamic Programming
 # --------------------------------------------------
 
-def plot_greedy_quality(summary):
-    """Compare average valid solution values of greedy algorithms."""
+def plot_exhaustive_vs_dp(summary):
+    """
+    Compare all five 0/1 algorithms using only sizes
+    where every algorithm has successful timing data.
+    """
 
-    plt.figure(figsize=(9, 6))
+    algorithms = EXHAUSTIVE + DYNAMIC_PROGRAMMING
+
+    successful_sizes = []
+
+    for algorithm in algorithms:
+
+        sizes = {
+            n
+            for (name, n), data in summary.items()
+            if name == algorithm
+            and data["mean_time"] is not None
+            and data["mean_time"] > 0
+        }
+
+        successful_sizes.append(sizes)
+
+    if not successful_sizes:
+        print("No successful sizes for Exhaustive vs DP.")
+        return
+
+    common_sizes = sorted(
+        set.intersection(*successful_sizes)
+    )
+
+    if not common_sizes:
+        print("No common successful sizes for Exhaustive vs DP.")
+        return
+
+    fig, ax = plt.subplots(figsize=(9, 6))
+
+    for algorithm in algorithms:
+
+        points = [
+            (n, summary[(algorithm, n)]["mean_time"])
+            for n in common_sizes
+        ]
+
+        points.sort()
+
+        x_values = [p[0] for p in points]
+        y_values = [p[1] for p in points]
+
+        ax.plot(
+            x_values,
+            y_values,
+            marker="o",
+            label=algorithm
+        )
+
+    ax.set_xlabel("Number of items (n)")
+    ax.set_ylabel("Average execution time (ms)")
+
+    ax.set_title(
+        "Exhaustive Search vs Dynamic Programming\n"
+        "Common Successful Sizes"
+    )
+
+    ax.set_yscale("log")
+
+    ax.grid(
+        True,
+        which="both",
+        linestyle="--",
+        alpha=0.4
+    )
+
+    ax.legend()
+    fig.tight_layout()
+
+    output = FIGURES_DIR / "3_exhaustive_vs_dp.pdf"
+
+    fig.savefig(output, format="pdf")
+    plt.close(fig)
+
+    print(f"Created: {output.name}")
+    print(f"Common successful sizes: {common_sizes}")
+
+
+# --------------------------------------------------
+# 8. Greedy comparison: two pages in one PDF
+# --------------------------------------------------
+
+def plot_greedy_quality(ax, summary):
+    """Draw average valid solution values for greedy algorithms."""
 
     plotted = False
 
@@ -430,10 +452,10 @@ def plot_greedy_quality(summary):
 
         if points:
 
-            x_values = [point[0] for point in points]
-            y_values = [point[1] for point in points]
+            x_values = [p[0] for p in points]
+            y_values = [p[1] for p in points]
 
-            plt.plot(
+            ax.plot(
                 x_values,
                 y_values,
                 marker="o",
@@ -442,32 +464,57 @@ def plot_greedy_quality(summary):
 
             plotted = True
 
-    if not plotted:
+    ax.set_xlabel("Number of items (n)")
+    ax.set_ylabel("Average solution value")
 
-        plt.close()
-        print("No valid greedy solution values available.")
-        return
+    ax.set_title("Greedy Strategies - Solution Quality")
 
-    plt.xlabel("Number of items (n)")
-    plt.ylabel("Average solution value")
-
-    plt.title("Greedy Strategies - Solution Quality")
-
-    plt.grid(
+    ax.grid(
         True,
         linestyle="--",
         alpha=0.4
     )
 
-    plt.legend()
-    plt.tight_layout()
+    if plotted:
+        ax.legend()
 
-    output = FIGURES_DIR / "greedy_quality.pdf"
+    return plotted
 
-    plt.savefig(output, format="pdf")
-    plt.close()
 
-    print(f"Graph saved: {output}")
+def save_greedy_graphs(summary):
+    """
+    Save Greedy execution time and solution quality
+    as two pages inside one PDF file.
+    """
+
+    output = FIGURES_DIR / "4_greedy_comparison.pdf"
+
+    with PdfPages(output) as pdf:
+
+        # Page 1: Execution time
+        fig, ax = plt.subplots(figsize=(9, 6))
+
+        plot_time(
+            ax,
+            summary,
+            GREEDY,
+            "Greedy Strategies - Execution Time"
+        )
+
+        fig.tight_layout()
+        pdf.savefig(fig)
+        plt.close(fig)
+
+        # Page 2: Solution quality
+        fig, ax = plt.subplots(figsize=(9, 6))
+
+        plot_greedy_quality(ax, summary)
+
+        fig.tight_layout()
+        pdf.savefig(fig)
+        plt.close(fig)
+
+    print(f"Created: {output.name} (2 pages)")
 
 
 # --------------------------------------------------
@@ -476,52 +523,42 @@ def plot_greedy_quality(summary):
 
 def main():
 
-    print("\n===== KNAPSACK RESULTS VISUALIZATION =====\n")
+    print("\n===== KNAPSACK GRAPH GENERATION =====\n")
 
     rows = load_results()
 
     if not rows:
-
         print("No experimental CSV data found.")
-        print("Run the benchmark runner first.")
-
+        print("Check the files inside results/.")
         return
 
     summary = aggregate_results(rows)
 
     save_summary(summary)
 
-    # Graph 1: Exhaustive Search
-    plot_time(
+    # Graph group 1: Exhaustive Search
+    save_time_graph(
         summary,
         EXHAUSTIVE,
         "Exhaustive Search Algorithms",
-        "exhaustive_comparison.pdf"
+        "1_exhaustive_comparison.pdf"
     )
 
-    # Graph 2: Dynamic Programming
-    plot_time(
+    # Graph group 2: Dynamic Programming
+    save_time_graph(
         summary,
         DYNAMIC_PROGRAMMING,
         "Dynamic Programming Algorithms",
-        "dp_comparison.pdf"
+        "2_dp_comparison.pdf"
     )
 
-    # Graph 3: Exhaustive Search vs DP
+    # Graph group 3: Exhaustive Search vs DP
     plot_exhaustive_vs_dp(summary)
 
-    # Graph 4: Greedy execution time
-    plot_time(
-        summary,
-        GREEDY,
-        "Greedy Strategies - Execution Time",
-        "greedy_time.pdf"
-    )
+    # Graph group 4: Greedy (two pages, one PDF)
+    save_greedy_graphs(summary)
 
-    # Graph 5: Greedy solution quality
-    plot_greedy_quality(summary)
-
-    print("\n===== VISUALIZATION COMPLETED =====\n")
+    print("\n===== GRAPH GENERATION COMPLETED =====\n")
 
 
 if __name__ == "__main__":
