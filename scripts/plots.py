@@ -200,7 +200,7 @@ def figure_exhaustive(rows):
 def figure_dp(rows):
     by_size, by_inst = index(rows)
     sizes = sorted({r["n"] for r in rows})
-    curves = {a: [] for a in DYNAMIC_PROGRAMMING}  # (n, mean time, all instances used?)
+    curves = {a: [] for a in DYNAMIC_PROGRAMMING}  # (n, mean time, share solved by both)
     notes = []
 
     for n in sizes:
@@ -210,7 +210,7 @@ def figure_dp(rows):
         for a in DYNAMIC_PROGRAMMING:
             if both:
                 curves[a].append((n, mean(by_inst[a, i]["time_ms"] for i in both),
-                                  len(both) == len(ids)))
+                                  len(both) / len(ids)))
         parts = [f"{short} {failures(by_size[a, n])}"
                  for a, short in (("dp_topdown", "TD"), ("dp_bottomup", "BU"))
                  if failures(by_size[a, n])]
@@ -219,16 +219,18 @@ def figure_dp(rows):
 
     fig = plt.figure(figsize=(6.4, 5.0))
     ax = fig.add_axes([0.12, 0.31, 0.85, 0.62])
+    # The line joins only the sizes where both DPs solved at least half of the instances;
+    # beyond, the means cover a small, easy subset, so the points are left unconnected.
     for a in DYNAMIC_PROGRAMMING:
         color, marker = STYLE[a]
-        xs = [p[0] for p in curves[a]]
-        ys = [p[1] for p in curves[a]]
-        ax.plot(xs, ys, color=color, lw=1.5, label=LABEL[a], marker=marker)
-        sub = [p for p in curves[a] if not p[2]]
+        line = [p for p in curves[a] if p[2] >= 0.5]
+        ax.plot([p[0] for p in line], [p[1] for p in line], color=color, lw=1.5,
+                label=LABEL[a], marker=marker)
+        sub = [p for p in curves[a] if p[2] < 1]
         ax.plot([p[0] for p in sub], [p[1] for p in sub], linestyle="none", marker=marker,
                 markerfacecolor="white", markeredgecolor=color, markeredgewidth=1.3)
-    ax.plot([], [], linestyle="none", marker="o", markerfacecolor="white",
-            markeredgecolor="0.3", label="hollow: mean over the subset solved by both")
+    ax.plot([], [], linestyle="none", marker="o", markerfacecolor="white", markeredgecolor="0.3",
+            label="hollow: mean over the subset solved by both\n(not joined: under 50% solved by both)")
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlabel("Number of items $n$ (log scale)")
