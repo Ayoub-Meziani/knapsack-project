@@ -1,1 +1,51 @@
 \section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Dataset}
+The benchmark provided with the assignment contains \R{data-total-inst} instances: \R{data-sizes} sizes ($n={}$\R{data-size-list}), with \R{data-inst-per-size} instances per size. Each size has \R{data-families} families of \R{data-per-family} instances, which differ in how the weights, the values and the capacity are related (Table~\ref{tab:families}). The capacity grows with $n$; its range per size is given in Table~\ref{tab:dataset} (Appendix~\ref{app:tables}). Weights and values are positive integers.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{The ten instance families, as observed in the dataset.}
+\label{tab:families}
+\begin{tabular}{lp{10cm}}
+\toprule
+Family & Construction \\
+\midrule
+\texttt{uncorrelated} & weights and values independent of each other \\
+\texttt{weakly\_correlated} & value equal to the weight plus a small random deviation \\
+\texttt{strongly\_correlated} & $v_i = w_i + c$ for a constant $c$: the lightest items have the best ratio \\
+\texttt{inverse\_strongly\_correlated} & $v_i = w_i - c$: the heaviest (and most valuable) items have the best ratio \\
+\texttt{subset\_sum} & $v_i = w_i$: every item has ratio 1 \\
+\texttt{almost\_equal\_weights} & weights in a narrow band, values independent of the weights \\
+\texttt{multiple\_optima} & all items of an instance identical, $W$ a multiple of their weight: many optimal subsets \\
+\texttt{small\_capacity} & capacity small compared with the total weight of the items \\
+\texttt{large\_capacity} & capacity close to the total weight of the items \\
+\texttt{greedy\_trap} & capacity equal to the weight of the heaviest item: very few items fit \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sample and Repetitions}
+Table~\ref{tab:campaign} lists the runner calls of the campaign. Exhaustive search and dynamic programming are run on the same sample: the first $k$ instances of each family, with $k=\R{sample-small-per-family}$ (\R{sample-small} instances) up to $n=\R{sample-small-max-n}$ and $k=\R{sample-large-per-family}$ (\R{sample-large} instances) from $n=\R{sample-large-min-n}$; a smaller $k$ gives a subset of the same sample. Exhaustive search is run at $n=10$, $20$ and $30$, and at $n=\R{sample-exh-big-n}$ on \R{sample-exh-big} instances (one per family) to show where it stops. The greedy algorithms are fast enough to run on all \R{data-total-inst} instances. Each run is repeated as shown in the table; more repetitions are used where a run is short, so that the mean is stable.
+
+\input{tables/campaign}
+
+\subsection{Machine, Build and Limits}
+All measurements come from a single campaign, run on 15~December~2026 on one machine: a laptop with a 12th Gen Intel Core i5-1235U processor (10 cores: 2 performance and 8 efficiency cores, 12 threads) and 15.7~GB of RAM, under Windows 11 Pro (64-bit). The code was compiled with \texttt{g++} 16.2.0 (MinGW-W64, \texttt{x86\_64-ucrt-posix-seh}) with the flags \texttt{-O2 -std=c++17 -Wall -Wextra} and a 256~MB stack, without any warning. The laptop was plugged in, in the ``best performance'' power mode, with other applications closed. Results measured on other machines during development were discarded, so that all times are comparable.
+
+Every run has a time limit of \R{time-limit}~s and a memory budget of \R{mem-mb}~MB (here 1~KB${}=2^{10}$, 1~MB${}=2^{20}$ and 1~GB${}=2^{30}$ bytes). The algorithms enforce the limits themselves: they check the clock periodically and stop with the status \texttt{TIMEOUT} when the limit is exceeded, and they compute the size of their main data structure \emph{before} allocating it and stop with the status \texttt{MEMOUT} when it exceeds the budget. A \texttt{MEMOUT} therefore means ``the structure would not fit in the budget'', not a crash. A run that fails is not repeated, and no time is estimated for it.
+
+\subsection{Metrics}
+For every run the benchmark program writes one line with the following fields:
+\begin{itemize}
+  \item \textbf{time}: the wall-clock time of the algorithm call only, measured with the monotonic clock of the C++ standard library (\texttt{steady\_clock}); loading the instance and checking the solution are not included. With several repetitions, the time is the mean over the \texttt{OK} runs.
+  \item \textbf{peak memory} (\texttt{peak\_bytes}): the size of the main data structure, computed by the algorithm with the formulas of Table~\ref{tab:theory}. It is not the memory of the whole process, which would include the instance and the program itself.
+  \item \textbf{status}: \texttt{OK}, \texttt{TIMEOUT} or \texttt{MEMOUT}.
+  \item \textbf{valid}: whether the returned items fit in the knapsack and their values add up to the returned value (Section~\ref{sec:problem}).
+  \item \textbf{agrees}: whether the value equals the value of the reference algorithm run on the same instance in the same command (Bottom-Up DP when it is run and \texttt{OK}, otherwise the first 0/1 algorithm that finished).
+\end{itemize}
+
+\subsection{Reproducibility}
+The campaign is run by the script \texttt{bench/run\_campaign.sh}, which writes one result file per family of algorithms (\texttt{results/final\_*.csv}). The script \texttt{scripts/make\_tables.py} reads these files and produces every table of Section~\ref{sec:results} and every number quoted in the text, and \texttt{scripts/plots.py} produces the figures. No result in this report was typed by hand.

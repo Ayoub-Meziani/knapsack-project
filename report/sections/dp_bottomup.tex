@@ -1,11 +1,35 @@
+\section{Bottom-Up Dynamic Programming (Tabulation)}
+\label{sec:dp-bottomup}
+
+\subsection{State, Base Case and Recurrence}
+Bottom-up dynamic programming solves the same subproblems as the top-down version, but it fills them in a fixed order with loops instead of recursion. It works on prefixes of the item list. Let $K[i][c]$ be the best value that can be obtained with the first $i$ items and capacity $c$, for $0\le i\le n$ and $0\le c\le W$:
+\begin{align*}
+  K[0][c] &= 0, \\
+  K[i][c] &= \begin{cases}
+     K[i-1][c] & \text{if } w_i > c,\\
+     \max\bigl(K[i-1][c],\; K[i-1][c-w_i] + v_i\bigr) & \text{otherwise,}
+  \end{cases}
+\end{align*}
+and the answer is $K[n][W]$. The first term of the maximum leaves item $i$ out; the second takes it and keeps $c-w_i$ units of capacity for the first $i-1$ items. Row $i$ depends only on row $i-1$, so the table can be filled row by row, item after item. The top-down version computes the same optimum, $F(0,W)=K[n][W]$, with a recursion over suffixes instead of prefixes.
+
+\subsection{Implementation}
+\begin{itemize}
+  \item \textbf{One row of values.} Only the previous row is needed, so the values are kept in a single array \texttt{best[0..W]} of 64-bit integers. For item $i$, the capacities are updated from $c=W$ \emph{down} to $c=w_i$. When \texttt{best[c]} is updated, \texttt{best[c-w\_i]} has not been updated yet and still holds $K[i-1][c-w_i]$, so each item is used at most once. (An upward loop would allow an item to be taken several times and would solve the unbounded knapsack instead.)
+  \item \textbf{Decision bits.} To rebuild the solution, the algorithm keeps one bit per state: \texttt{take[i][c]} is set when taking item $i$ is strictly better at capacity $c$. The bits are stored in \texttt{std::vector<bool>}, which packs eight of them per byte.
+  \item \textbf{Reconstruction.} Starting from $c=W$, the items are examined from the last to the first; if \texttt{take[i][c]} is set, item $i$ is in the solution and $c$ decreases by $w_i$. On ties the item is not taken, so the output is deterministic.
+  \item \textbf{Resource limits.} The memory needed, $8(W+1)$ bytes for the row plus $n(W+1)/8$ bytes for the bits, is computed before any allocation and compared with the budget (\texttt{MEMOUT} if it is larger); an allocation refused by the system (\texttt{std::bad\_alloc}) is also reported as \texttt{MEMOUT}. The time limit is checked once per row, that is, every $W+1$ cells.
+\end{itemize}
+Compared with the top-down version, which stores an 8-byte value for every state, the decision bits need 64 times less memory per state, and the loops access memory sequentially with no function call per state. In exchange, every cell of every row is computed, including states that the top-down recursion would never reach.
+
 \begin{algorithm}[H]
 \caption{Bottom-Up Dynamic Programming (tabulation) for the 0/1 knapsack}
+\label{alg:dp-bottomup}
 \begin{algorithmic}[1]
 \Require items $(w_i, v_i)_{i=1..n}$, capacity $W$
 \Ensure optimal value $K[n][W]$ and the selected items
 \State $best[c] \gets 0$ for $c = 0..W$ \Comment{base case $K[0][c]=0$}
-\State $take[i][c] \gets \textbf{false}$ for all $i, c$
-\For{$i \gets 1$ \textbf{to} $n$}
+\State $take[i][c] \gets \textbf{false}$ for all $i, c$ \Comment{\texttt{MEMOUT} if too large}
+\For{$i \gets 1$ \textbf{to} $n$} \Comment{\texttt{TIMEOUT} check once per row}
   \For{$c \gets W$ \textbf{downto} $w_i$} \Comment{downward: each item used once}
     \If{$best[c - w_i] + v_i > best[c]$}
       \State $best[c] \gets best[c - w_i] + v_i$
