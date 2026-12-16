@@ -1,8 +1,14 @@
-﻿\section{Exhaustive Search for the 0/1 Knapsack Problem}
+\section{Exhaustive Search for the 0/1 Knapsack Problem}
 \label{sec:exhaustive}
 
-\subsection{Algorithmic Design and Pseudocode}
-Given $n$ items with weights $w_i$ and values $v_i$ ($i = 1, \dots, n$) and a knapsack capacity $W$, exhaustive search explores a binary decision tree of $2^{n+1}-1$ nodes and $2^n$ leaves (each item is either excluded or included, with feasibility $w \le W$ evaluated at leaf states and no pruning). All three implementations periodically check the time limit via \texttt{lim.expired()} every $65\,536$ steps using the bitmask \texttt{0xFFFF}, and enforce memory limits via \texttt{lim.too\_big()}.
+\subsection{Principle and Data Structures}
+Exhaustive search examines every subset of items. The subsets form a binary decision tree: at depth $k$ the algorithm decides whether item $k+1$ is excluded or included, so the tree has $2^{n+1}-1$ nodes and $2^n$ leaves, one leaf per subset. Each node carries the weight and the value of the items included so far, and the subset itself as a 64-bit mask (bit $i$ set when item $i+1$ is taken). The three algorithms do not prune: the capacity is checked only at the leaves, and the best feasible leaf (largest value with weight at most $W$) is the answer. They differ only in the order in which they visit the tree and in the memory this order needs:
+\begin{itemize}
+  \item \textbf{Recursive DFS} (Algorithm~\ref{alg:dfs-recursive}) follows one root-to-leaf path at a time; the pending decisions live in the call stack, at most $n+1$ frames deep.
+  \item \textbf{Iterative DFS} (Algorithm~\ref{alg:dfs-iterative}) visits the nodes in the same order with an explicit stack (\texttt{std::vector} of 32-byte frames: depth, weight, value, mask), reserved for $n+1$ frames. The include child is pushed before the exclude child, so the exclude branch is explored first, as in the recursive version.
+  \item \textbf{BFS} (Algorithm~\ref{alg:bfs}) builds the tree level by level in a single array of 24-byte nodes (weight, value, mask), reserved for the $2^n$ leaves. For item $i$, it appends the ``include'' child of every node already in the array; the existing node plays the role of the ``exclude'' child. After the last item the array holds the $2^n$ leaves, which are then scanned.
+\end{itemize}
+All three check the time limit every $65\,536$ steps (\texttt{lim.expired()}, tested with the mask \texttt{0xFFFF}) and return \texttt{TIMEOUT} when it is exceeded. Iterative DFS and BFS compute the size of their array before allocating it and return \texttt{MEMOUT} if it exceeds the memory budget (\texttt{lim.too\_big()}); BFS also returns \texttt{MEMOUT} at once for $n\ge 58$, where $24\cdot2^n$ bytes would overflow a 64-bit size.
 
 \begin{algorithm}[H]
 \caption{Recursive Depth-First Search (\texttt{dfs\_recursive})}
@@ -70,8 +76,8 @@ Given $n$ items with weights $w_i$ and values $v_i$ ($i = 1, \dots, n$) and a kn
 \If{$\text{lim.too\_big}(\text{estBytes})$} \Return \texttt{MEMOUT} \EndIf
 \State $\text{leaves} \gets 2^n$; reserve \texttt{level} for $\text{leaves}$ nodes (or \Return \texttt{MEMOUT} on \texttt{std::bad\_alloc})
 \State Initialize \texttt{level} with root node $(w=0, v=0, \text{mask}=0)$; $\texttt{steps} \gets 0$
-\For{$i \gets 0$ \textbf{to} $n - 1$}
-    \State $\text{count} \gets |\texttt{level}|$; $\text{bit} \gets 1 \ll i$
+\For{$i \gets 1$ \textbf{to} $n$}
+    \State $\text{count} \gets |\texttt{level}|$; $\text{bit} \gets 1 \ll (i-1)$
     \For{$j \gets 0$ \textbf{to} $\text{count} - 1$}
         \State $\texttt{steps} \gets \texttt{steps} + 1$
         \If{$(\texttt{steps} \And \text{0xFFFF}) = 0$ \textbf{and} $\texttt{lim.expired()}$} \Return \texttt{TIMEOUT} \EndIf
@@ -90,29 +96,8 @@ Given $n$ items with weights $w_i$ and values $v_i$ ($i = 1, \dots, n$) and a kn
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Running Example and Discussion of the Five Questions}
-Consider a running example with capacity $W = 5$ and three items $(w, v)$: $o_1 = (2, 3)$, $o_2 = (3, 4)$, and $o_3 = (4, 5)$. The $2^3 = 8$ leaf subsets are: $\emptyset$ ($w=0, v=0$, feasible), $\{1\}$ ($w=2, v=3$, feasible), $\{2\}$ ($w=3, v=4$, feasible), $\{3\}$ ($w=4, v=5$, feasible), $\{1, 2\}$ ($w=5, v=7$, feasible), $\{1, 3\}$ ($w=6, v=8$, infeasible), $\{2, 3\}$ ($w=7, v=9$, infeasible), and $\{1, 2, 3\}$ ($w=9, v=12$, infeasible). The optimal value is $7$ with subset $\{1, 2\}$.
+\subsection{Running Example}
+\label{sec:exh-example}
+Consider $W = 5$ and three items $(w, v)$: $o_1 = (2, 3)$, $o_2 = (3, 4)$ and $o_3 = (4, 5)$. The $2^3 = 8$ leaves are: $\emptyset$ ($w=0, v=0$), $\{1\}$ ($w=2, v=3$), $\{2\}$ ($w=3, v=4$), $\{3\}$ ($w=4, v=5$), $\{1, 2\}$ ($w=5, v=7$), $\{1, 3\}$ ($w=6$, infeasible), $\{2, 3\}$ ($w=7$, infeasible) and $\{1, 2, 3\}$ ($w=9$, infeasible). The optimal value is $7$, with the subset $\{1, 2\}$. All three algorithms evaluate the same eight leaves, in different orders.
 
-\begin{enumerate}
-    \item \textbf{Do the three algorithms always return the same optimal value?} \\
-    \emph{Theory:} Yes, whenever none exits with \texttt{TIMEOUT} or \texttt{MEMOUT}. Let $\mathcal{F} = \{S \subseteq \{1, \dots, n\} : \sum_{i \in S} w_i \le W\}$. Each algorithm enumerates all $2^n$ subsets once (each leaf corresponding to a sequence of exclude/include decisions) and returns $\max_{S \in \mathcal{F}} \sum_{i \in S} v_i$ using exact integer arithmetic with no rounding error; only the visit order differs. In edge cases, $n=0$ or $W=0$ yields value $0$ with the empty set, and any item with $w_i > W$ never appears in a feasible leaf. \\
-    What can differ is the chosen subset \texttt{chosen} on ties because updates use strict comparison (\texttt{v > best}) and keep the first optimal solution encountered. For example, with three identical items $(2, 4)$ and $W = 4$, the optimal value is $8$ (attained by $\{1,2\}$, $\{1,3\}$, and $\{2,3\}$): DFS visits leaves in exclude-then-include order with item $1$ as heaviest decision ($\emptyset, \{3\}, \{2\}, \{2,3\}$), returning $\{2,3\}$, whereas BFS scans the final array by increasing index with item $1$ as least significant bit ($\emptyset, \{1\}, \{2\}, \{1,2\}$), returning $\{1,2\}$. Correctness verification must therefore check: (i) $\sum_{i \in \text{chosen}} w_i \le W$, (ii) $\sum_{i \in \text{chosen}} v_i = \texttt{r.value}$, and (iii) \texttt{r.value} matches across all three algorithms and the reference. \\
-    \emph{Final campaign numbers:} \texttt{[TBD --- Ayoub's final run]}.
-
-    \item \textbf{Do recursive and iterative DFS have different theoretical complexities? Why might their empirical execution times differ?} \\
-    \emph{Theory:} Theoretically, no: both have time complexity $\Theta(2^n)$ and space complexity $\Theta(n)$ (call stack for recursive DFS, explicit stack for iterative DFS). Because there is no pruning, both visit the exact same $2^{n+1}-1$ nodes in the same order with $\mathcal{O}(1)$ work per node; best and worst cases coincide, independent of $W$ and item values. \\
-    Empirically, constants can differ due to: (i) function call overhead (saving return address/registers and stack frames) versus \texttt{push\_back}/\texttt{pop\_back} on a pre-reserved \texttt{std::vector} without allocations; (ii) passing arguments $(i, w, v, \text{mask})$ (often in registers) versus copying a $32$-byte frame structure per node; (iii) compiler optimizations (such as \texttt{-O2} turning one recursive call into a loop); (iv) L1 cache locality on $\mathcal{O}(n)$ memory; and (v) branch prediction patterns. The direction of any difference is not predictable a priori and must be measured over multiple runs with \texttt{bin/runner.exe}. \\
-    \emph{Final campaign numbers:} \texttt{[TBD --- Ayoub's final run]}.
-
-    \item \textbf{What are the differences between DFS and BFS in terms of memory consumption?} \\
-    \emph{Theory:} This is the primary structural difference. DFS keeps only the current path and pending siblings: $(n+1) \cdot 64\,\text{B}$ estimated for recursive DFS ($\Theta(n)$) and $(n+1) \cdot 32\,\text{B}$ estimated for iterative DFS ($\Theta(n)$). BFS stores an entire tree level, with $2^i$ nodes at level $i$ and $2^n$ nodes at the last level: with a $24$-byte \texttt{Node} $(w, v, \text{mask})$, peak memory is $24 \cdot 2^n$ bytes, i.e., $\Theta(2^n)$ (avoiding the $1.5\times$ / $3 \cdot 2^{n-1}$ overhead of a two-buffer approach by building in a single vector). For example, $24 \cdot 2^n$ equals $24\,\text{KiB}$ at $n=10$, $24\,\text{MiB}$ at $n=20$, $768\,\text{MiB}$ at $n=25$, and $24\,\text{GiB}$ at $n=30$. Consequently, BFS hits \texttt{MEMOUT} before DFS reaches the time limit, while DFS hits \texttt{TIMEOUT} without gaining any pruning advantage over BFS. \\
-    \emph{Final campaign numbers:} \texttt{[TBD --- Ayoub's final run]}.
-
-    \item \textbf{How does the number of items affect their execution times?} \\
-    \emph{Theory:} Each additional item doubles the work: for $n \in \{3, 15, 20, 30\}$, the decision tree has $2^{n+1}-1 \in \{15, 65\,535, 2\,097\,151, \approx 2.1 \times 10^9\}$ nodes and $2^n \in \{8, 32\,768, 1\,048\,576, \approx 1.07 \times 10^9\}$ leaves. With constant per-node work, $T(n+k) \approx 2^k \cdot T(n)$ (a factor of $2^{10} = 1\,024$ from $n=20$ to $n=30$, appearing as a straight line of slope $\log_2 e$ on a log-linear plot). Node count depends only on $n$ (unlike pseudo-polynomial $\mathcal{O}(nW)$ dynamic programming); for small $n$, fixed overhead and timer resolution can mask the $1\,024\times$ factor, whereas for large $n$, BFS may also experience cache and page misses during large allocations/scans. \\
-    \emph{Final campaign numbers:} \texttt{[TBD --- Ayoub's final run]}.
-
-    \item \textbf{At what problem size do exhaustive search approaches become impractical?} \\
-    \emph{Theory:} There is no single universal threshold, as it depends on hardware and limits. Under a time budget of $T$ seconds at throughput $r$ nodes/s, $n_{\max} \approx \log_2(r \cdot T) - 1$: doubling CPU speed adds only $+1$ item, and a $1\,000\times$ speedup adds only $+10$ items (since $2^{40} \approx 1.1 \times 10^{12}$ and $2^{50} \approx 1.1 \times 10^{15}$). For BFS under memory budget $M$ bytes, $n_{\max} = \lfloor \log_2(M / 24) \rfloor$ (giving $25$ for $1\,\text{GiB}$, $28$ for $8\,\text{GiB}$, and $29$ for $16\,\text{GiB}$). For $n \ge 58$, \texttt{bfs} immediately returns \texttt{MEMOUT} to avoid $2^n \cdot 24$ overflow, while for $n \ge 64$ a $64$-bit mask no longer covers all items and DFS hits \texttt{TIMEOUT}. In practice, exhaustive search becomes impractical around $n \approx 25$--$30$ for BFS (memory) and $n \approx 30$--$40$ for DFS (time), motivating dynamic programming, branch-and-bound, or greedy/approximation methods. \\
-    \emph{Final campaign numbers:} \texttt{[TBD --- Ayoub's final run]}.
-\end{enumerate}
+The order matters only when several subsets reach the optimal value, because the best solution is replaced only by a \emph{strictly} better one (\texttt{v > best}): each algorithm keeps the first optimal leaf it meets. With three identical items $(2, 4)$ and $W = 4$, the optimum $8$ is reached by $\{1,2\}$, $\{1,3\}$ and $\{2,3\}$. DFS explores the exclude branch first, so its first optimal leaf is $\{2,3\}$; BFS scans its final array, where item~1 is the least significant bit of the position, so its first optimal leaf is $\{1,2\}$. The returned \emph{values} are always equal; the returned \emph{subsets} may differ. The questions of the assignment on exhaustive search are answered with the measurements in Section~\ref{sec:res-exh}.
