@@ -1,36 +1,44 @@
-\section{Complexity and Resource Analysis}
+\section{Complexity Analysis}
+\label{sec:complexity}
 
-\subsection{Time and Space Complexity of Top-Down DP}
-There are at most $n(W+1)$ distinct stored states $(i,c)$, and each is computed once with $\mathcal{O}(1)$ work (one comparison and at most two table lookups). Hence the worst-case time is $\mathcal{O}(nW)$. The memo table has $n(W+1)$ cells of 8 bytes, i.e.\ $8n(W+1)$ bytes, so the space is $\mathcal{O}(nW)$, plus an $\mathcal{O}(n)$ recursion stack. Base cases ($i=n$ or $c=0$) are never stored. For example, $n=1000$ and $W=10^6$ would need about 8~GB, which is why the \texttt{MEMOUT} guard exists.
+Table~\ref{tab:theory} summarises the worst-case time and the extra space of the eight algorithms, in terms of the number of items $n$ and the capacity $W$; the input itself ($n$ weights and values) is not counted. The last column gives the size of the main data structure as each implementation records it in the \texttt{peak\_bytes} field of the results; Section~\ref{sec:results} compares these formulas with the measurements.
 
-\textbf{Reachable states.} Top-down evaluation only computes the states reachable from $(0,W)$. This can reduce \emph{time}: at level $i$ at most $\min(2^i, W+1)$ distinct capacities can occur. It does \emph{not} reduce \emph{memory} in our implementation, because the whole table is allocated and initialised before the recursion starts. A hash map would give truly sparse memory, at the cost of slower lookups. The worst case (many reachable states) remains $\Theta(nW)$, and recursion adds function-call overhead compared with a loop.
-
-\subsection{Pseudo-Polynomial Complexity}
-The capacity $W$ can be written with only $b=\lceil\log_2 W\rceil$ bits, so the input size is $\mathcal{O}(n\log W)$ bits. Since $nW = n\cdot 2^{b}$, the complexity $\mathcal{O}(nW)$ is exponential in the number of bits of $W$: the algorithm is \emph{pseudo-polynomial}, not polynomial. It is efficient when $W$ is moderate, but it becomes impractical (memory first, then time) when $W$ is very large.
-
-\subsection{Theoretical Comparison}
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Theoretical worst-case complexity of the $0/1$ Knapsack algorithms}
+\small
+\caption{Worst-case time and extra space of the eight algorithms, and size of the main data structure recorded by each implementation.}
 \label{tab:theory}
-\begin{tabular}{lll}
+\begin{tabular}{llll}
 \toprule
-Algorithm & Time & Space \\
+Algorithm & Time & Extra space & Main data structure (bytes) \\
 \midrule
-Recursive / Iterative DFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(n)$ \\
-BFS & $\mathcal{O}(2^n)$ & $\mathcal{O}(2^n)$ \\
-Top-Down DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)+\mathcal{O}(n)$ stack \\
-Bottom-Up DP & $\mathcal{O}(nW)$ & $\mathcal{O}(nW)$ ($\mathcal{O}(W)$ if only the value is needed) \\
+Recursive DFS & $\Theta(2^n)$ & $\Theta(n)$ & call stack: $(n+1)\cdot 64$ (estimate) \\
+Iterative DFS & $\Theta(2^n)$ & $\Theta(n)$ & explicit stack: $(n+1)\cdot 32$ \\
+BFS & $\Theta(2^n)$ & $\Theta(2^n)$ & node array: $24\cdot 2^n$ \\
+Top-Down DP & $\Theta(nW)$ & $\Theta(nW)$ & memo table: $8n(W+1)$, plus $O(n)$ stack \\
+Bottom-Up DP & $\Theta(nW)$ & $\Theta(nW)$ bits & row $8(W+1)$ + decision bits $n(W+1)/8$ \\
+Greedy (value) & $O(n\log n)$ & $\Theta(n)$ & index array: $4n$ \\
+Greedy (weight) & $O(n\log n)$ & $\Theta(n)$ & index array: $4n$ \\
+Greedy (ratio) & $O(n\log n)$ & $\Theta(n)$ & index array: $4n$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Theory versus Measurements}
-Table~\ref{tab:dp-by-n} shows that the memory used by Top-Down matches the formula $8n(W+1)$: for $n=250$ and a mean capacity $W=$~XX the formula gives XX~MB, and the measured peak is XX~MB. Table~\ref{tab:dp-w} confirms that memory is proportional to $W$: from the lowest to the highest capacity range at $n=250$, memory grows from XX~MB to XX~MB, a factor of about XX.
+\subsection{Exhaustive Search}
+The decision tree has $\sum_{k=0}^{n}2^k = 2^{n+1}-1$ nodes, and each node costs $O(1)$: the weight, the value and the mask of a child are obtained from its parent with one addition each. For recursive DFS, $T(k)=2\,T(k-1)+O(1)$ for a subtree with $k$ undecided items, hence $T(n)=\Theta(2^n)$. Iterative DFS pushes and pops each node once, and BFS appends $2^{k}$ nodes for item $k+1$ and then scans the $2^n$ leaves, so both are also $\Theta(2^n)$. Without pruning, the work depends neither on $W$ nor on the values: the best case and the worst case coincide.
 
-Time grows more slowly than memory: over the same ranges it goes from XX~ms to XX~ms, a factor of about XX. This agrees with the analysis above: the worst case is $\Theta(nW)$, but only reachable states are computed, so the measured time is below the bound. The family results (Table~\ref{tab:dp-family}) illustrate it: \texttt{multiple\_optima} allocates as much memory as the other families (XX~MB) but runs in XX~ms instead of about XX~ms.
+The two DFS variants store only the current path and one pending sibling per level, at most $n+1$ frames: their space is $\Theta(n)$. BFS stores a whole level of the tree, and the last level has $2^n$ nodes, so its space is $\Theta(2^n)$: with 24-byte nodes, every additional item doubles the memory.
 
-Across sizes, the mean time rises from XX~ms at $n=10$ to XX~ms at $n=250$ (Table~\ref{tab:dp-by-n}). It grows faster than linearly in $n$ because in this benchmark the capacity $W$ also grows with $n$, as predicted by $\mathcal{O}(nW)$.
+\subsection{Top-Down Dynamic Programming}
+There are at most $n(W+1)$ distinct stored states $(i,c)$, and each is computed once with $O(1)$ work (one comparison and at most two table lookups). The memo table has $n(W+1)$ cells of 8 bytes, i.e.\ $8n(W+1)$ bytes, which are allocated and initialised before the recursion starts; this alone costs $\Theta(nW)$ time. Hence the worst-case time is $\Theta(nW)$, and the space is $\Theta(nW)$ plus an $O(n)$ recursion stack. Base cases ($i=n$ or $c=0$) are never stored. For example, the largest capacity of our sample at $n=4000$, $W={}$\R{dp-wmax-4000}, would need \R{dp-td-need-4000} of memory, which is why the \texttt{MEMOUT} guard exists.
 
-\subsection{Exhaustive Search versus Dynamic Programming}
-Exhaustive search (DFS, BFS) is $\mathcal{O}(2^n)$ in time, while DP is $\mathcal{O}(nW)$. DP therefore wins whenever $W$ is much smaller than $2^n/n$, and it loses its advantage when $W$ is huge. In memory, DFS is the cheapest ($\mathcal{O}(n)$), BFS the most expensive ($\mathcal{O}(2^n)$), and DP sits in between with a cost that depends on $W$ instead of $n$ alone. The empirical comparison on the instances solved by all approaches is given in Table~\ref{tab:dp-vs-exh}. % XX: fill when M2 and Ayoub results exist
+\textbf{Reachable states.} Top-down evaluation only computes the states reachable from $(0,W)$. This can reduce \emph{time}: at level $i$ at most $\min(2^i, W+1)$ distinct capacities can occur. It does \emph{not} reduce \emph{memory} in our implementation, because the whole table is allocated and initialised before the recursion starts. A hash map would give truly sparse memory, at the cost of slower lookups. The worst case (many reachable states) remains $\Theta(nW)$, and recursion adds function-call overhead compared with a loop.
+
+\subsection{Bottom-Up Dynamic Programming}
+The two loops perform $\sum_{i=1}^{n}(W-w_i+1)\le n(W+1)$ updates of $O(1)$ each, and allocating the decision bits touches $n(W+1)$ bits, so the time is $\Theta(nW)$, whatever the instance. The space is $8(W+1)$ bytes for the row and $n(W+1)$ bits for the decisions: still $\Theta(nW)$, but with a constant 64 times smaller than the top-down table. If only the optimal value were needed, the bits could be dropped and the space would be $\Theta(W)$. The reconstruction of the solution costs $O(n)$ for both versions.
+
+\subsection{Pseudo-Polynomial Complexity}
+The capacity $W$ can be written with only $b=\lceil\log_2 W\rceil$ bits, so the input size is $O(n\log W)$ bits. Since $nW = n\cdot 2^{b}$, the complexity $O(nW)$ is exponential in the number of bits of $W$: the algorithm is \emph{pseudo-polynomial}, not polynomial~\cite{garey1979}. It is efficient when $W$ is moderate, but it becomes impractical (memory first, then time) when $W$ is very large.
+
+\subsection{Greedy Algorithms}
+The greedy algorithms of Section~\ref{sec:greedy} sort an array of $n$ item indices with \texttt{std::sort}, an introsort whose worst case is $O(n\log n)$ comparisons, each of cost $O(1)$; the scan that fills the knapsack is $O(n)$. The worst-case time is therefore $O(n\log n)$ for the three rules, which differ only in the comparison they use. The extra space is the index array ($4n$ bytes) plus the returned solution, $\Theta(n)$ in total. Unlike dynamic programming, the cost does not depend on the capacity $W$.
